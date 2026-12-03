@@ -9,6 +9,7 @@ use App\Models\IdealPerhitungan;
 use App\Models\Kriteria;
 use App\Models\RiwayatPerhitungan;
 use App\Models\SesiKeputusan;
+use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -54,6 +55,7 @@ class SpkTopsisTest extends TestCase
     public function test_user_can_dynamically_add_new_alternative_with_scores_and_recalculate_topsis(): void
     {
         $this->seed(DatabaseSeeder::class);
+        $this->actingAs(User::firstOrFail());
 
         $sesi = SesiKeputusan::with('sesiKriterias')->firstOrFail();
         $nilaiInput = [];
@@ -95,6 +97,7 @@ class SpkTopsisTest extends TestCase
     public function test_all_main_pages_and_crud_routes_work(): void
     {
         $this->seed(DatabaseSeeder::class);
+        $this->actingAs(User::firstOrFail());
 
         $sesi = SesiKeputusan::firstOrFail();
         $riwayat = RiwayatPerhitungan::firstOrFail();
