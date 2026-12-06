@@ -208,72 +208,51 @@
         </div>
     </div>
 
-    <!-- ========================================== -->
-    <!-- PANEL 2: RINCIAN PERHITUNGAN TEKNIS        -->
-    <!-- ========================================== -->
+    <!-- ============================================================ -->
+    <!-- PANEL 2: RINCIAN PERHITUNGAN TOPSIS (TAHAP 0 s/d TAHAP 6)    -->
+    <!-- ============================================================ -->
     <div id="res-panel-detail" class="hidden print-show space-y-6">
-        <!-- 1. Bobot & Solusi Ideal -->
+        <!-- TAHAP 0: Bobot & Matriks Nilai Awal -->
         <div class="bg-white border border-slate-200 rounded-lg overflow-hidden print-flat">
             <div class="px-5 py-3.5 border-b border-slate-200">
-                <h2 class="text-sm font-bold text-slate-900">1. Bobot Perhitungan (Skala 1&ndash;10) &amp; Solusi Ideal (A<sup>+</sup> / A<sup>&minus;</sup>)</h2>
-                <p class="text-xs text-slate-500 mt-0.5">Menampilkan kriteria yang dipilih beserta bobot yang dimasukkan saat perhitungan dijalankan.</p>
+                <h2 class="text-sm font-bold text-slate-900">Tahap 0 &mdash; Bobot &amp; Nilai Awal</h2>
+                <p class="text-xs text-slate-500 mt-0.5">Nilai awal tiap supplier beserta bobot dan sifat masing-masing kriteria.</p>
             </div>
             <div class="overflow-x-auto">
                 <table class="min-w-full divide-y divide-slate-200 text-xs">
                     <thead class="bg-slate-50/90 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
-                        <tr>
-                            <th class="px-4 py-2.5 text-left">Kode</th>
-                            <th class="px-4 py-2.5 text-left">Nama Kriteria</th>
-                            <th class="px-4 py-2.5 text-left">Sifat</th>
-                            <th class="px-4 py-2.5 text-right">Bobot Input (1&ndash;10)</th>
-                            <th class="px-4 py-2.5 text-right">Bobot Normalisasi (W)</th>
-                            <th class="px-4 py-2.5 text-right">Ideal Positif (A<sup>+</sup>)</th>
-                            <th class="px-4 py-2.5 text-right">Ideal Negatif (A<sup>&minus;</sup>)</th>
+                        <tr class="bg-teal-50/50 text-teal-900">
+                            <th colspan="2" class="px-4 py-2 text-left font-bold normal-case">Bobot</th>
+                            @foreach ($sesiKriterias as $sk)
+                                @php
+                                    $ideal = $idealsByKrit->get($sk->id);
+                                    $bobotSnap = $ideal?->bobot ?? $sk->bobot;
+                                    $wSnap = ($ideal && $ideal->bobot_normalisasi > 0)
+                                        ? $ideal->bobot_normalisasi
+                                        : ($totalBobot > 0 ? $bobotSnap / $totalBobot : 0);
+                                @endphp
+                                <th class="px-3 py-2 text-right tabular-nums normal-case">
+                                    <div>{{ number_format($wSnap, 2) }} <span class="text-[10px] font-normal text-slate-500">({{ number_format($wSnap, 4) }})</span></div>
+                                    <div class="text-[10px] font-normal text-slate-500">Input: {{ $fmtNum((float) $bobotSnap, 2) }}</div>
+                                </th>
+                            @endforeach
                         </tr>
-                    </thead>
-                    <tbody class="divide-y divide-slate-100">
-                        @foreach ($sesiKriterias as $sk)
-                            @php
-                                $ideal = $idealsByKrit->get($sk->id);
-                                $tipeSnap = $ideal?->tipe ?? $sk->tipe;
-                                $bobotSnap = $ideal?->bobot ?? $sk->bobot;
-                                $wSnap = ($ideal && $ideal->bobot_normalisasi > 0)
-                                    ? $ideal->bobot_normalisasi
-                                    : ($totalBobot > 0 ? $bobotSnap / $totalBobot : 0);
-                            @endphp
-                            <tr class="hover:bg-slate-50/60">
-                                <td class="px-4 py-2.5 font-semibold text-slate-600 tabular-nums">{{ $sk->kriteria->kode }}</td>
-                                <td class="px-4 py-2.5 font-semibold text-slate-900">{{ $sk->kriteria->nama }}</td>
-                                <td class="px-4 py-2.5">
-                                    <span class="px-2 py-0.5 rounded text-[11px] font-medium {{ $tipeSnap === 'cost' ? 'bg-amber-50 text-amber-800' : 'bg-teal-50 text-teal-800' }}">
-                                        {{ $tipeSnap === 'cost' ? 'Biaya (Cost)' : 'Keuntungan (Benefit)' }}
-                                    </span>
-                                </td>
-                                <td class="px-4 py-2.5 text-right tabular-nums font-semibold text-slate-800">{{ $fmtNum((float) $bobotSnap, 2) }}</td>
-                                <td class="px-4 py-2.5 text-right tabular-nums text-slate-700">{{ number_format($wSnap, 4) }}</td>
-                                <td class="px-4 py-2.5 text-right tabular-nums font-semibold text-teal-700">{{ $ideal ? number_format($ideal->ideal_positif, 4) : '-' }}</td>
-                                <td class="px-4 py-2.5 text-right tabular-nums font-semibold text-slate-600">{{ $ideal ? number_format($ideal->ideal_negatif, 4) : '-' }}</td>
-                            </tr>
-                        @endforeach
-                    </tbody>
-                </table>
-            </div>
-        </div>
-
-        <!-- 2. Matriks Keputusan Awal (X) dengan Label Kualitatif + Nilai Konversi -->
-        <div class="bg-white border border-slate-200 rounded-lg overflow-hidden print-flat">
-            <div class="px-5 py-3.5 border-b border-slate-200">
-                <h2 class="text-sm font-bold text-slate-900">2. Matriks Nilai Awal &amp; Konversi Kualitatif (X)</h2>
-                <p class="text-xs text-slate-500 mt-0.5">Nilai mentah kuantitatif serta hasil konversi angka dari penilaian kualitatif tiap supplier.</p>
-            </div>
-            <div class="overflow-x-auto">
-                <table class="min-w-full divide-y divide-slate-200 text-xs">
-                    <thead class="bg-slate-50/90 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
                         <tr>
                             <th class="px-4 py-2.5 text-left w-16">Kode</th>
                             <th class="px-4 py-2.5 text-left">Nama Supplier</th>
                             @foreach ($sesiKriterias as $sk)
-                                <th class="px-3 py-2.5 text-right" title="{{ $sk->kriteria->nama }}">{{ $sk->kriteria->kode }}</th>
+                                @php
+                                    $ideal = $idealsByKrit->get($sk->id);
+                                    $tipeSnap = $ideal?->tipe ?? $sk->tipe;
+                                @endphp
+                                <th class="px-3 py-2.5 text-right">
+                                    <div>{{ $sk->kriteria->nama }} ({{ $sk->kriteria->kode }})</div>
+                                    <div class="mt-0.5 font-normal normal-case">
+                                        <span class="px-1.5 py-0.2 rounded text-[10px] {{ $tipeSnap === 'cost' ? 'bg-amber-50 text-amber-800' : 'bg-teal-50 text-teal-800' }}">
+                                            {{ $tipeSnap === 'cost' ? 'Cost (Terendah)' : 'Benefit (Tertinggi)' }}
+                                        </span>
+                                    </div>
+                                </th>
                             @endforeach
                         </tr>
                     </thead>
@@ -304,47 +283,320 @@
             </div>
         </div>
 
-        <!-- 3 & 4. Matriks R dan Y -->
-        @foreach ([
-            ['title' => '3. Matriks Ternormalisasi (R)', 'desc' => 'Hasil pembagian nilai matriks X dengan akar jumlah kuadrat kolom kriteria.', 'field' => 'nilai_normalisasi'],
-            ['title' => '4. Matriks Ternormalisasi Terbobot (Y)', 'desc' => 'Hasil perkalian matriks normalisasi (R) dengan bobot ternormalisasi (W).', 'field' => 'nilai_terbobot'],
-        ] as $matrix)
-            <div class="bg-white border border-slate-200 rounded-lg overflow-hidden print-flat">
-                <div class="px-5 py-3.5 border-b border-slate-200">
-                    <h2 class="text-sm font-bold text-slate-900">{{ $matrix['title'] }}</h2>
-                    <p class="text-xs text-slate-500 mt-0.5">{{ $matrix['desc'] }}</p>
-                </div>
-                <div class="overflow-x-auto">
-                    <table class="min-w-full divide-y divide-slate-200 text-xs">
-                        <thead class="bg-slate-50/90 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
-                            <tr>
-                                <th class="px-4 py-2.5 text-left w-16">Kode</th>
-                                <th class="px-4 py-2.5 text-left">Nama Supplier</th>
+        <!-- TAHAP 1: Kuadrat Nilai Awal, Jumlah, dan Akar -->
+        <div class="bg-white border border-slate-200 rounded-lg overflow-hidden print-flat">
+            <div class="px-5 py-3.5 border-b border-slate-200">
+                <h2 class="text-sm font-bold text-slate-900">Tahap 1 &mdash; Kuadrat Nilai Awal, Jumlah, &amp; Akar Pembagi</h2>
+                <p class="text-xs text-slate-500 mt-0.5">Nilai awal dikuadratkan, dijumlahkan per kriteria, lalu diakarkan.</p>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="min-w-full divide-y divide-slate-200 text-xs">
+                    <thead class="bg-slate-50/90 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+                        <tr>
+                            <th class="px-4 py-2.5 text-left w-16">Kode</th>
+                            <th class="px-4 py-2.5 text-left">Nama Supplier</th>
+                            @foreach ($sesiKriterias as $sk)
+                                <th class="px-3 py-2.5 text-right" title="{{ $sk->kriteria->nama }}">
+                                    {{ $sk->kriteria->nama }} ({{ $sk->kriteria->kode }})
+                                </th>
+                            @endforeach
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        @foreach ($sesiAlternatifs as $sa)
+                            <tr class="hover:bg-slate-50/60">
+                                <td class="px-4 py-2 font-semibold text-slate-500 tabular-nums">{{ $sa->alternatif->kode }}</td>
+                                <td class="px-4 py-2 font-medium text-slate-900">{{ $sa->alternatif->nama }}</td>
                                 @foreach ($sesiKriterias as $sk)
-                                    <th class="px-3 py-2.5 text-right tabular-nums" title="{{ $sk->kriteria->nama }}">
-                                        {{ $sk->kriteria->kode }}
-                                    </th>
+                                    @php
+                                        $d = $detailsByAltKrit->get("{$sa->id}_{$sk->id}");
+                                        $sq = $d ? ((float) $d->nilai_awal) ** 2 : null;
+                                    @endphp
+                                    <td class="px-3 py-2 text-right tabular-nums text-slate-700">
+                                        {{ $sq !== null ? $fmtNum($sq, 4) : '-' }}
+                                    </td>
                                 @endforeach
                             </tr>
-                        </thead>
-                        <tbody class="divide-y divide-slate-100">
-                            @foreach ($sesiAlternatifs as $sa)
-                                <tr class="hover:bg-slate-50/60">
-                                    <td class="px-4 py-2 font-semibold text-slate-500 tabular-nums">{{ $sa->alternatif->kode }}</td>
-                                    <td class="px-4 py-2 font-medium text-slate-900">{{ $sa->alternatif->nama }}</td>
-                                    @foreach ($sesiKriterias as $sk)
-                                        @php $d = $detailsByAltKrit->get("{$sa->id}_{$sk->id}"); @endphp
-                                        <td class="px-3 py-2 text-right tabular-nums text-slate-700">
-                                            {{ $d ? number_format($d->{$matrix['field']}, 4) : '-' }}
-                                        </td>
-                                    @endforeach
-                                </tr>
+                        @endforeach
+                    </tbody>
+                    <tfoot class="border-t-2 border-slate-200 bg-slate-50/90 font-semibold">
+                        <tr>
+                            <td colspan="2" class="px-4 py-2.5 text-slate-700">Jumlah</td>
+                            @foreach ($sesiKriterias as $sk)
+                                <td class="px-3 py-2.5 text-right tabular-nums text-slate-900">
+                                    {{ $fmtNum($sumSquares[$sk->id] ?? 0, 4) }}
+                                </td>
                             @endforeach
-                        </tbody>
-                    </table>
+                        </tr>
+                        <tr class="bg-teal-50/50 text-teal-900">
+                            <td colspan="2" class="px-4 py-2.5">Akar dari Jumlah</td>
+                            @foreach ($sesiKriterias as $sk)
+                                <td class="px-3 py-2.5 text-right tabular-nums">
+                                    {{ number_format($sqrtSumSquares[$sk->id] ?? 1, 3) }}
+                                    <span class="text-[10px] font-normal text-slate-500">({{ number_format($sqrtSumSquares[$sk->id] ?? 1, 4) }})</span>
+                                </td>
+                            @endforeach
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+
+        <!-- TAHAP 2: Normalisasi Matriks Keputusan -->
+        <div class="bg-white border border-slate-200 rounded-lg overflow-hidden print-flat">
+            <div class="px-5 py-3.5 border-b border-slate-200">
+                <h2 class="text-sm font-bold text-slate-900">Tahap 2 &mdash; Normalisasi Matriks Keputusan</h2>
+                <p class="text-xs text-slate-500 mt-0.5">Hasil pembagian nilai awal dengan akar dari jumlah pada Tahap 1.</p>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="min-w-full divide-y divide-slate-200 text-xs">
+                    <thead class="bg-slate-50/90 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+                        <tr>
+                            <th class="px-4 py-2.5 text-left w-16">Kode</th>
+                            <th class="px-4 py-2.5 text-left">Nama Supplier</th>
+                            @foreach ($sesiKriterias as $sk)
+                                <th class="px-3 py-2.5 text-right tabular-nums">{{ $sk->kriteria->nama }} ({{ $sk->kriteria->kode }})</th>
+                            @endforeach
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        @foreach ($sesiAlternatifs as $sa)
+                            <tr class="hover:bg-slate-50/60">
+                                <td class="px-4 py-2 font-semibold text-slate-500 tabular-nums">{{ $sa->alternatif->kode }}</td>
+                                <td class="px-4 py-2 font-medium text-slate-900">{{ $sa->alternatif->nama }}</td>
+                                @foreach ($sesiKriterias as $sk)
+                                    @php $d = $detailsByAltKrit->get("{$sa->id}_{$sk->id}"); @endphp
+                                    <td class="px-3 py-2 text-right tabular-nums text-slate-700">
+                                        {{ $d ? number_format($d->nilai_normalisasi, 4) : '-' }}
+                                    </td>
+                                @endforeach
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- TAHAP 3: Matriks Terbobot & Penentuan Solusi Ideal -->
+        <div class="bg-white border border-slate-200 rounded-lg overflow-hidden print-flat">
+            <div class="px-5 py-3.5 border-b border-slate-200">
+                <h2 class="text-sm font-bold text-slate-900">Tahap 3 &mdash; Matriks Terbobot &amp; Solusi Ideal</h2>
+                <p class="text-xs text-slate-500 mt-0.5">Hasil Tahap 2 dikali bobot, lalu ditentukan nilai Ideal Positif dan Ideal Negatif tiap kriteria.</p>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="min-w-full divide-y divide-slate-200 text-xs">
+                    <thead class="bg-slate-50/90 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+                        <tr>
+                            <th class="px-4 py-2.5 text-left w-16">Kode</th>
+                            <th class="px-4 py-2.5 text-left">Nama Supplier</th>
+                            @foreach ($sesiKriterias as $sk)
+                                @php $tipeSnap = $idealsByKrit->get($sk->id)?->tipe ?? $sk->tipe; @endphp
+                                <th class="px-3 py-2.5 text-right">
+                                    <div>{{ $sk->kriteria->nama }} ({{ $sk->kriteria->kode }})</div>
+                                    <div class="text-[10px] font-normal normal-case text-slate-400">
+                                        {{ $tipeSnap === 'cost' ? 'Ideal = Terendah' : 'Ideal = Tertinggi' }}
+                                    </div>
+                                </th>
+                            @endforeach
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        @foreach ($sesiAlternatifs as $sa)
+                            <tr class="hover:bg-slate-50/60">
+                                <td class="px-4 py-2 font-semibold text-slate-500 tabular-nums">{{ $sa->alternatif->kode }}</td>
+                                <td class="px-4 py-2 font-medium text-slate-900">{{ $sa->alternatif->nama }}</td>
+                                @foreach ($sesiKriterias as $sk)
+                                    @php $d = $detailsByAltKrit->get("{$sa->id}_{$sk->id}"); @endphp
+                                    <td class="px-3 py-2 text-right tabular-nums text-slate-700">
+                                        {{ $d ? number_format($d->nilai_terbobot, 4) : '-' }}
+                                    </td>
+                                @endforeach
+                            </tr>
+                        @endforeach
+                    </tbody>
+                    <tfoot class="border-t-2 border-slate-200 font-semibold">
+                        <tr class="bg-teal-50/60 text-teal-900">
+                            <td colspan="2" class="px-4 py-2.5">Solusi Ideal Positif</td>
+                            @foreach ($sesiKriterias as $sk)
+                                @php $ideal = $idealsByKrit->get($sk->id); @endphp
+                                <td class="px-3 py-2.5 text-right tabular-nums">
+                                    {{ $ideal ? number_format($ideal->ideal_positif, 4) : '-' }}
+                                </td>
+                            @endforeach
+                        </tr>
+                        <tr class="bg-amber-50/40 text-slate-700">
+                            <td colspan="2" class="px-4 py-2.5">Solusi Ideal Negatif</td>
+                            @foreach ($sesiKriterias as $sk)
+                                @php $ideal = $idealsByKrit->get($sk->id); @endphp
+                                <td class="px-3 py-2.5 text-right tabular-nums">
+                                    {{ $ideal ? number_format($ideal->ideal_negatif, 4) : '-' }}
+                                </td>
+                            @endforeach
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+
+        <!-- TAHAP 4: Kuadrat Selisih Terhadap Solusi Ideal & Total -->
+        <div class="bg-white border border-slate-200 rounded-lg overflow-hidden print-flat">
+            <div class="px-5 py-3.5 border-b border-slate-200">
+                <h2 class="text-sm font-bold text-slate-900">Tahap 4 &mdash; Kuadrat Selisih terhadap Solusi Ideal &amp; Totalnya</h2>
+                <p class="text-xs text-slate-500 mt-0.5">Selisih nilai terbobot terhadap solusi ideal yang dikuadratkan lalu dijumlahkan per supplier.</p>
+            </div>
+
+            <div class="divide-y divide-slate-200">
+                <!-- 4A. Terhadap Ideal Positif -->
+                <div>
+                    <div class="px-5 py-2.5 bg-teal-50/40 border-b border-slate-200 text-xs font-bold text-teal-900">
+                        4A. Terhadap Ideal Positif
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="min-w-full divide-y divide-slate-200 text-xs">
+                            <thead class="bg-slate-50/90 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+                                <tr>
+                                    <th class="px-4 py-2.5 text-left w-16">Kode</th>
+                                    <th class="px-4 py-2.5 text-left">Nama Supplier</th>
+                                    @foreach ($sesiKriterias as $sk)
+                                        <th class="px-3 py-2.5 text-right tabular-nums">{{ $sk->kriteria->kode }}</th>
+                                    @endforeach
+                                    <th class="px-4 py-2.5 text-right bg-slate-100/70 text-slate-800">Total</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100">
+                                @foreach ($sesiAlternatifs as $sa)
+                                    <tr class="hover:bg-slate-50/60">
+                                        <td class="px-4 py-2 font-semibold text-slate-500 tabular-nums">{{ $sa->alternatif->kode }}</td>
+                                        <td class="px-4 py-2 font-medium text-slate-900">{{ $sa->alternatif->nama }}</td>
+                                        @foreach ($sesiKriterias as $sk)
+                                            <td class="px-3 py-2 text-right tabular-nums text-slate-700">
+                                                {{ number_format($diffSqPos[$sa->id][$sk->id] ?? 0, 6) }}
+                                            </td>
+                                        @endforeach
+                                        <td class="px-4 py-2 text-right tabular-nums font-bold text-slate-900 bg-slate-50/70">
+                                            {{ number_format($totalDiffSqPos[$sa->id] ?? 0, 6) }}
+                                        </td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- 4B. Terhadap Ideal Negatif -->
+                <div>
+                    <div class="px-5 py-2.5 bg-amber-50/40 border-b border-slate-200 text-xs font-bold text-slate-800">
+                        4B. Terhadap Ideal Negatif
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="min-w-full divide-y divide-slate-200 text-xs">
+                            <thead class="bg-slate-50/90 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+                                <tr>
+                                    <th class="px-4 py-2.5 text-left w-16">Kode</th>
+                                    <th class="px-4 py-2.5 text-left">Nama Supplier</th>
+                                    @foreach ($sesiKriterias as $sk)
+                                        <th class="px-3 py-2.5 text-right tabular-nums">{{ $sk->kriteria->kode }}</th>
+                                    @endforeach
+                                    <th class="px-4 py-2.5 text-right bg-slate-100/70 text-slate-800">Total</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100">
+                                @foreach ($sesiAlternatifs as $sa)
+                                    <tr class="hover:bg-slate-50/60">
+                                        <td class="px-4 py-2 font-semibold text-slate-500 tabular-nums">{{ $sa->alternatif->kode }}</td>
+                                        <td class="px-4 py-2 font-medium text-slate-900">{{ $sa->alternatif->nama }}</td>
+                                        @foreach ($sesiKriterias as $sk)
+                                            <td class="px-3 py-2 text-right tabular-nums text-slate-700">
+                                                {{ number_format($diffSqNeg[$sa->id][$sk->id] ?? 0, 6) }}
+                                            </td>
+                                        @endforeach
+                                        <td class="px-4 py-2 text-right tabular-nums font-bold text-slate-900 bg-slate-50/70">
+                                            {{ number_format($totalDiffSqNeg[$sa->id] ?? 0, 6) }}
+                                        </td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
                 </div>
             </div>
-        @endforeach
+        </div>
+
+        <!-- TAHAP 5: Akar Total Kuadrat -> Jarak Positif & Jarak Negatif -->
+        <div class="bg-white border border-slate-200 rounded-lg overflow-hidden print-flat">
+            <div class="px-5 py-3.5 border-b border-slate-200">
+                <h2 class="text-sm font-bold text-slate-900">Tahap 5 &mdash; Akar dari Total (Jarak Solusi Ideal)</h2>
+                <p class="text-xs text-slate-500 mt-0.5">Hasil akar dari total Tahap 4 untuk masing-masing jarak ideal positif dan negatif.</p>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="min-w-full divide-y divide-slate-200 text-xs">
+                    <thead class="bg-slate-50/90 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+                        <tr>
+                            <th class="px-4 py-2.5 text-left w-16">Kode</th>
+                            <th class="px-4 py-2.5 text-left">Nama Supplier</th>
+                            <th class="px-4 py-2.5 text-right">Total Ideal Positif</th>
+                            <th class="px-4 py-2.5 text-right text-teal-800">Akar (Jarak Positif)</th>
+                            <th class="px-4 py-2.5 text-right">Total Ideal Negatif</th>
+                            <th class="px-4 py-2.5 text-right text-slate-800">Akar (Jarak Negatif)</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        @foreach ($sesiAlternatifs as $sa)
+                            @php $h = $hasilByAlt->get($sa->id); @endphp
+                            <tr class="hover:bg-slate-50/60">
+                                <td class="px-4 py-2 font-semibold text-slate-500 tabular-nums">{{ $sa->alternatif->kode }}</td>
+                                <td class="px-4 py-2 font-medium text-slate-900">{{ $sa->alternatif->nama }}</td>
+                                <td class="px-4 py-2 text-right tabular-nums text-slate-600">{{ number_format($totalDiffSqPos[$sa->id] ?? 0, 6) }}</td>
+                                <td class="px-4 py-2 text-right tabular-nums font-bold text-teal-800">{{ $h ? number_format($h->jarak_positif, 6) : '-' }}</td>
+                                <td class="px-4 py-2 text-right tabular-nums text-slate-600">{{ number_format($totalDiffSqNeg[$sa->id] ?? 0, 6) }}</td>
+                                <td class="px-4 py-2 text-right tabular-nums font-bold text-slate-900">{{ $h ? number_format($h->jarak_negatif, 6) : '-' }}</td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- TAHAP 6: Hasil Akhir -->
+        <div class="bg-white border border-slate-200 rounded-lg overflow-hidden print-flat">
+            <div class="px-5 py-3.5 border-b border-slate-200">
+                <h2 class="text-sm font-bold text-slate-900">Tahap 6 &mdash; Hasil Akhir &amp; Peringkat</h2>
+                <p class="text-xs text-slate-500 mt-0.5">Skor akhir preferensi setiap pemasok beserta urutan peringkatnya.</p>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="min-w-full divide-y divide-slate-200 text-xs">
+                    <thead class="bg-slate-50/90 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+                        <tr>
+                            <th class="px-4 py-2.5 text-left w-16">Kode</th>
+                            <th class="px-4 py-2.5 text-left">Nama Supplier</th>
+                            <th class="px-4 py-2.5 text-right">Nilai Preferensi</th>
+                            <th class="px-4 py-2.5 text-center w-24">Peringkat</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        @foreach ($sesiAlternatifs as $sa)
+                            @php $h = $hasilByAlt->get($sa->id); @endphp
+                            <tr class="{{ $h && $h->ranking === 1 ? 'bg-teal-50/40' : 'hover:bg-slate-50/60' }}">
+                                <td class="px-4 py-2.5 font-semibold text-slate-500 tabular-nums">{{ $sa->alternatif->kode }}</td>
+                                <td class="px-4 py-2.5 font-semibold text-slate-900">{{ $sa->alternatif->nama }}</td>
+                                <td class="px-4 py-2.5 text-right tabular-nums font-bold text-slate-900 text-[13px]">
+                                    {{ $h ? number_format($h->nilai_preferensi, 6) : '-' }}
+                                </td>
+                                <td class="px-4 py-2.5 text-center tabular-nums">
+                                    @if ($h)
+                                        <span class="inline-flex px-2 py-0.5 rounded font-bold {{ $h->ranking === 1 ? 'bg-teal-700 text-white' : 'bg-slate-100 text-slate-700' }}">
+                                            #{{ $h->ranking }}
+                                        </span>
+                                    @else
+                                        -
+                                    @endif
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        </div>
     </div>
 </div>
 

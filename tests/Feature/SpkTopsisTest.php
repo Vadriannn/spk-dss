@@ -22,10 +22,10 @@ class SpkTopsisTest extends TestCase
     {
         $this->seed(DatabaseSeeder::class);
 
-        $this->assertDatabaseCount('kriterias', 6);
-        $this->assertDatabaseCount('alternatifs', 23);
-        $this->assertDatabaseCount('sesi_keputusans', 2);
-        $this->assertDatabaseCount('riwayat_perhitungans', 2);
+        $this->assertSame(6, Kriteria::master()->count());
+        $this->assertSame(23, Alternatif::master()->count());
+        $this->assertDatabaseCount('sesi_keputusans', 3);
+        $this->assertDatabaseCount('riwayat_perhitungans', 3);
 
         // Master criteria should have no default weights
         $this->assertSame(0, Kriteria::whereNotNull('bobot_default')->count());
@@ -106,17 +106,17 @@ class SpkTopsisTest extends TestCase
         $this->actingAs(User::firstOrFail());
 
         $this->post(route('kriterias.store'), [
-            'kode' => 'C7',
+            'kode' => 'C9',
             'nama' => 'Kemudahan Retur',
             'deskripsi' => 'Fleksibilitas penukaran barang cacat',
             'enum' => 'benefit',
             'jenis_input' => 'kualitatif',
         ])->assertRedirect(route('kriterias.index'));
 
-        $c7 = Kriteria::where('kode', 'C7')->firstOrFail();
-        $this->assertNull($c7->bobot_default);
-        $this->assertSame('kualitatif', $c7->jenis_input);
-        $this->assertTrue($c7->is_master);
+        $c9 = Kriteria::where('kode', 'C9')->firstOrFail();
+        $this->assertNull($c9->bobot_default);
+        $this->assertSame('kualitatif', $c9->jenis_input);
+        $this->assertTrue($c9->is_master);
     }
 
     public function test_session_can_add_new_kriteria_only_for_session_without_entering_master_list(): void
@@ -127,7 +127,7 @@ class SpkTopsisTest extends TestCase
         $sesi = SesiKeputusan::firstOrFail();
 
         $this->post(route('sesi-keputusans.kriterias.add-new', $sesi), [
-            'kode' => 'C7',
+            'kode' => 'C9',
             'nama' => 'Ongkos Kirim',
             'deskripsi' => 'Khusus evaluasi sesi ini',
             'enum' => 'cost',
@@ -136,21 +136,21 @@ class SpkTopsisTest extends TestCase
             'simpan_ke_master' => '0',
         ])->assertRedirect(route('sesi-keputusans.show', ['sesiKeputusan' => $sesi, 'tab' => 'kriteria']));
 
-        $c7 = Kriteria::where('kode', 'C7')->firstOrFail();
-        $this->assertFalse($c7->is_master);
-        $this->assertTrue($sesi->sesiKriterias()->where('kriterias_id', $c7->id)->exists());
+        $c9 = Kriteria::where('kode', 'C9')->firstOrFail();
+        $this->assertFalse($c9->is_master);
+        $this->assertTrue($sesi->sesiKriterias()->where('kriterias_id', $c9->id)->exists());
 
         // Must NOT appear in Master Kriteria page outside the session
         $this->get(route('kriterias.index'))
             ->assertOk()
-            ->assertViewHas('kriterias', fn ($kriterias) => ! $kriterias->contains('kode', 'C7'));
+            ->assertViewHas('kriterias', fn ($kriterias) => ! $kriterias->contains('kode', 'C9'));
 
         // Removing session-only kriteria cleans up the non-master Kriteria row
-        $sk = $sesi->sesiKriterias()->where('kriterias_id', $c7->id)->firstOrFail();
+        $sk = $sesi->sesiKriterias()->where('kriterias_id', $c9->id)->firstOrFail();
         $this->delete(route('sesi-keputusans.kriterias.remove', [$sesi, $sk]))
             ->assertRedirect(route('sesi-keputusans.show', ['sesiKeputusan' => $sesi, 'tab' => 'kriteria']));
 
-        $this->assertDatabaseMissing('kriterias', ['id' => $c7->id]);
+        $this->assertDatabaseMissing('kriterias', ['id' => $c9->id]);
     }
 
     public function test_session_can_add_new_kriteria_and_also_save_to_master_list(): void
@@ -169,9 +169,9 @@ class SpkTopsisTest extends TestCase
             'simpan_ke_master' => '1',
         ])->assertRedirect(route('sesi-keputusans.show', ['sesiKeputusan' => $sesi, 'tab' => 'kriteria']));
 
-        $c7 = Kriteria::where('kode', 'C7')->firstOrFail();
-        $this->assertTrue($c7->is_master);
-        $this->assertTrue($sesi->sesiKriterias()->where('kriterias_id', $c7->id)->exists());
+        $c9 = Kriteria::where('kode', 'C9')->firstOrFail();
+        $this->assertTrue($c9->is_master);
+        $this->assertTrue($sesi->sesiKriterias()->where('kriterias_id', $c9->id)->exists());
 
         // Saving draft scores flashes notice & timestamp
         $this->put(route('sesi-keputusans.penilaians.update', $sesi), [
@@ -345,5 +345,50 @@ class SpkTopsisTest extends TestCase
         ])->assertRedirect(route('dashboard'));
 
         $this->assertSame('manager@faency.id', auth()->user()->email);
+    }
+
+    public function test_spreadsheet_seeder_matches_excel_topsis_stages_and_values(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+
+        $manager = User::where('email', 'manager@faency.id')->firstOrFail();
+        $sesi = SesiKeputusan::where('nama', 'Verifikasi Perhitungan Spreadsheet TOPSIS (3 Pemasok)')->firstOrFail();
+        $riwayat = $sesi->riwayatPerhitungans()->latest('id')->firstOrFail();
+
+        $results = HasilPerhitungan::where('riwayat_perhitungans_id', $riwayat->id)
+            ->with('sesiAlternatif.alternatif')
+            ->orderBy('ranking')
+            ->get()
+            ->keyBy(fn ($h) => $h->sesiAlternatif->alternatif->kode);
+
+        // Ranking & Preference values matching Excel exactly (A1, A2, A3)
+        $this->assertSame(1, $results['A2']->ranking);
+        $this->assertEqualsWithDelta(1.000000, $results['A2']->nilai_preferensi, 0.000001);
+        $this->assertEqualsWithDelta(0.000000, $results['A2']->jarak_positif, 0.000001);
+
+        $this->assertSame(2, $results['A1']->ranking);
+        $this->assertEqualsWithDelta(0.381150, $results['A1']->nilai_preferensi, 0.000001);
+        $this->assertEqualsWithDelta(0.048410, $results['A1']->jarak_positif, 0.000001);
+
+        $this->assertSame(3, $results['A3']->ranking);
+        $this->assertEqualsWithDelta(0.233475, $results['A3']->nilai_preferensi, 0.000001);
+        $this->assertEqualsWithDelta(0.062606, $results['A3']->jarak_positif, 0.000001);
+
+        // Report page renders all Excel-aligned stages (Tahap 0..6) and intermediate values
+        $this->actingAs($manager)
+            ->get(route('riwayat-perhitungans.show', $riwayat))
+            ->assertOk()
+            ->assertSee('Tahap 0')
+            ->assertSee('Tahap 1')
+            ->assertSee('Tahap 2')
+            ->assertSee('Tahap 3')
+            ->assertSee('Tahap 4')
+            ->assertSee('Tahap 5')
+            ->assertSee('Tahap 6')
+            ->assertSee('755.000')
+            ->assertSee('868.907')
+            ->assertSee('0.002344')
+            ->assertSee('0.048410')
+            ->assertSee('0.381150');
     }
 }

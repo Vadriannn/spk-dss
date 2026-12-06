@@ -55,7 +55,46 @@ class RiwayatPerhitunganController extends Controller
         );
 
         $idealsByKrit = $ideals->keyBy('sesi_kriterias_id');
+        $hasilByAlt = $riwayatPerhitungan->hasilPerhitungans->keyBy('sesi_alternatif_id');
         $siblingCount = RiwayatPerhitungan::where('sesi_keputusans_id', $riwayatPerhitungan->sesi_keputusans_id)->count();
+
+        // Tahap 1 & Tahap 4 intermediate calculations aligned with manual spreadsheet verification
+        $sumSquares = [];
+        $sqrtSumSquares = [];
+        foreach ($sesiKriterias as $sk) {
+            $sumSq = 0.0;
+            foreach ($sesiAlternatifs as $sa) {
+                $d = $detailsByAltKrit->get("{$sa->id}_{$sk->id}");
+                if ($d) {
+                    $sumSq += ((float) $d->nilai_awal) ** 2;
+                }
+            }
+            $sumSquares[$sk->id] = $sumSq;
+            $sqrtSumSquares[$sk->id] = $sumSq > 0 ? sqrt($sumSq) : 1.0;
+        }
+
+        $diffSqPos = [];
+        $diffSqNeg = [];
+        $totalDiffSqPos = [];
+        $totalDiffSqNeg = [];
+        foreach ($sesiAlternatifs as $sa) {
+            $totPos = 0.0;
+            $totNeg = 0.0;
+            foreach ($sesiKriterias as $sk) {
+                $d = $detailsByAltKrit->get("{$sa->id}_{$sk->id}");
+                $ideal = $idealsByKrit->get($sk->id);
+                if ($d && $ideal) {
+                    $sqPos = ((float) $d->nilai_terbobot - (float) $ideal->ideal_positif) ** 2;
+                    $sqNeg = ((float) $d->nilai_terbobot - (float) $ideal->ideal_negatif) ** 2;
+                    $diffSqPos[$sa->id][$sk->id] = $sqPos;
+                    $diffSqNeg[$sa->id][$sk->id] = $sqNeg;
+                    $totPos += $sqPos;
+                    $totNeg += $sqNeg;
+                }
+            }
+            $totalDiffSqPos[$sa->id] = $totPos;
+            $totalDiffSqNeg[$sa->id] = $totNeg;
+        }
 
         return view('riwayat_perhitungans.show', compact(
             'riwayatPerhitungan',
@@ -64,6 +103,13 @@ class RiwayatPerhitunganController extends Controller
             'totalBobot',
             'detailsByAltKrit',
             'idealsByKrit',
+            'hasilByAlt',
+            'sumSquares',
+            'sqrtSumSquares',
+            'diffSqPos',
+            'diffSqNeg',
+            'totalDiffSqPos',
+            'totalDiffSqNeg',
             'siblingCount'
         ));
     }

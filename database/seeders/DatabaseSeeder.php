@@ -232,7 +232,10 @@ class DatabaseSeeder extends Seeder
 
         app(TopsisService::class)->calculate($sesi, $admin->id, $weightsForCalc);
 
-        // Jalankan juga seeder sesi perhitungan kedua untuk uji verifikasi Excel
-        $this->call(SimulasiVerifikasiTopsisSeeder::class);
+        // Jalankan juga seeder sesi perhitungan kedua & ketiga untuk uji verifikasi Excel
+        $this->call([
+            SimulasiVerifikasiTopsisSeeder::class,
+            SpreadsheetTopsisSeeder::class,
+        ]);
     }
 }
