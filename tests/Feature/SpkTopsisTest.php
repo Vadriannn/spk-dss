@@ -322,4 +322,28 @@ class SpkTopsisTest extends TestCase
         $this->get(route('riwayat-perhitungans.show', $riwayat))->assertOk();
         $this->get(route('users.index'))->assertOk();
     }
+
+    public function test_user_can_login_using_nama_or_email(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+
+        // Login using nama (case-insensitive)
+        $this->post(route('login.submit'), [
+            'login' => 'staff',
+            'password' => 'password',
+        ])->assertRedirect(route('dashboard'));
+
+        $this->assertAuthenticated();
+        $this->assertSame('staff@faency.id', auth()->user()->email);
+
+        $this->post(route('logout'));
+
+        // Login using email still works too
+        $this->post(route('login.submit'), [
+            'login' => 'manager@faency.id',
+            'password' => 'password',
+        ])->assertRedirect(route('dashboard'));
+
+        $this->assertSame('manager@faency.id', auth()->user()->email);
+    }
 }

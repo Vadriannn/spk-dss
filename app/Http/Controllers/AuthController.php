@@ -2,9 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\View\View;
 
 class AuthController extends Controller
@@ -16,21 +18,36 @@ class AuthController extends Controller
 
     public function login(Request $request): RedirectResponse
     {
-        $credentials = $request->validate([
-            'email'    => ['required', 'email'],
+        $identifier = trim((string) ($request->input('login') ?? $request->input('email') ?? ''));
+
+        $request->merge(['login' => $identifier]);
+        $request->validate([
+            'login'    => ['required', 'string'],
             'password' => ['required', 'string'],
+        ], [
+            'login.required'    => 'Masukkan nama pengguna atau alamat email.',
+            'password.required' => 'Kata sandi wajib diisi.',
         ]);
 
-        if (Auth::attempt($credentials, $request->boolean('remember'))) {
-            $request->session()->regenerate();
+        $lower = mb_strtolower($identifier);
+        $candidates = User::query()
+            ->whereRaw('LOWER(email) = ?', [$lower])
+            ->orWhereRaw('LOWER(nama) = ?', [$lower])
+            ->get();
 
-            return redirect()->intended(route('dashboard'))
-                ->with('success', 'Selamat datang, ' . Auth::user()->nama . '!');
+        foreach ($candidates as $user) {
+            if (Hash::check((string) $request->input('password'), $user->password)) {
+                Auth::login($user, $request->boolean('remember'));
+                $request->session()->regenerate();
+
+                return redirect()->intended(route('dashboard'))
+                    ->with('success', 'Selamat datang, ' . $user->nama . '!');
+            }
         }
 
         return back()
-            ->withErrors(['email' => 'Email atau kata sandi tidak sesuai.'])
-            ->onlyInput('email');
+            ->withErrors(['login' => 'Nama pengguna/email atau kata sandi tidak sesuai.'])
+            ->onlyInput('login');
     }
 
     public function logout(Request $request): RedirectResponse
@@ -42,4 +59,3 @@ class AuthController extends Controller
         return redirect()->route('login')->with('success', 'Anda telah keluar.');
     }
 }
-

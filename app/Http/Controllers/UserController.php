@@ -24,7 +24,7 @@ class UserController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $data = $request->validate([
-            'nama' => ['required', 'string', 'max:100'],
+            'nama' => ['required', 'string', 'max:100', 'unique:users,nama'],
             'email' => ['required', 'email', 'max:100', 'unique:users,email'],
             'roles_id' => ['required', 'integer', 'exists:roles,id'],
             'password' => ['required', 'string', 'min:8'],
@@ -46,7 +46,7 @@ class UserController extends Controller
     public function update(Request $request, User $user): RedirectResponse
     {
         $data = $request->validate([
-            'nama' => ['required', 'string', 'max:100'],
+            'nama' => ['required', 'string', 'max:100', Rule::unique('users', 'nama')->ignore($user->id)],
             'email' => ['required', 'email', 'max:100', Rule::unique('users', 'email')->ignore($user->id)],
             'roles_id' => ['required', 'integer', 'exists:roles,id'],
             'password' => ['nullable', 'string', 'min:8'],

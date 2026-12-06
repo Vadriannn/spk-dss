@@ -57,10 +57,10 @@
 
     <!-- Left Enterprise Sidebar -->
     <aside id="app-sidebar"
-           class="no-print fixed inset-y-0 left-0 z-40 w-64 bg-white border-r border-slate-200 flex flex-col transform -translate-x-full lg:translate-x-0 lg:static lg:inset-auto lg:shrink-0 transition-transform duration-200 ease-out">
+           class="no-print fixed inset-y-0 left-0 z-40 w-64 bg-white border-r border-slate-200 flex flex-col transform -translate-x-full lg:translate-x-0 lg:sticky lg:top-0 lg:h-screen lg:shrink-0 transition-transform duration-200 ease-out">
 
         <!-- Brand -->
-        <div class="h-16 px-5 border-b border-slate-200/80 flex items-center justify-between">
+        <div class="h-16 px-5 border-b border-slate-200/80 flex items-center justify-between shrink-0">
             <a href="{{ route('dashboard') }}" class="flex items-center gap-3 group">
                 <div class="w-8 h-8 rounded-md bg-teal-700 flex items-center justify-center text-white shrink-0">
                     <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -195,29 +195,28 @@
             $userName = auth()->user()->nama ?? 'Pengguna';
             $initials = collect(explode(' ', trim($userName)))->filter()->take(2)->map(fn($w) => mb_strtoupper(mb_substr($w, 0, 1)))->implode('');
         @endphp
-        <div class="p-3 border-t border-slate-200/80 bg-slate-50/50">
-            <div class="flex items-center justify-between gap-2 px-2 py-1.5">
-                <a href="{{ route('profil.edit') }}" class="flex items-center gap-2.5 min-w-0 group">
-                    <div class="w-8 h-8 rounded-full bg-teal-700/10 border border-teal-700/20 text-teal-800 text-xs font-bold flex items-center justify-center shrink-0">
-                        {{ $initials ?: 'U' }}
-                    </div>
-                    <div class="min-w-0">
-                        <div class="text-xs font-semibold text-slate-800 truncate group-hover:text-teal-700 transition">{{ $userName }}</div>
-                        <div class="text-[11px] text-slate-500 truncate">{{ auth()->user()?->roleLabel() ?? 'Pengguna' }}</div>
-                    </div>
-                </a>
-                <form action="{{ route('logout') }}" method="POST" class="shrink-0">
-                    @csrf
-                    <button type="submit" title="Keluar dari sistem"
-                            class="p-1.5 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer">
-                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
-                            <polyline points="16 17 21 12 16 7"/>
-                            <line x1="21" y1="12" x2="9" y2="12"/>
-                        </svg>
-                    </button>
-                </form>
-            </div>
+        <div class="p-3 border-t border-slate-200/80 bg-slate-50/50 space-y-2">
+            <a href="{{ route('profil.edit') }}" class="flex items-center gap-2.5 px-2 py-1.5 rounded-md hover:bg-slate-100 transition min-w-0 group">
+                <div class="w-8 h-8 rounded-full bg-teal-700/10 border border-teal-700/20 text-teal-800 text-xs font-bold flex items-center justify-center shrink-0">
+                    {{ $initials ?: 'U' }}
+                </div>
+                <div class="min-w-0">
+                    <div class="text-xs font-semibold text-slate-800 truncate group-hover:text-teal-700 transition">{{ $userName }}</div>
+                    <div class="text-[11px] text-slate-500 truncate">{{ auth()->user()?->roleLabel() ?? 'Pengguna' }}</div>
+                </div>
+            </a>
+            <form action="{{ route('logout') }}" method="POST">
+                @csrf
+                <button type="submit"
+                        class="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-md border border-rose-200 bg-white hover:bg-rose-50 text-rose-600 hover:text-rose-700 text-xs font-semibold transition cursor-pointer">
+                    <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+                        <polyline points="16 17 21 12 16 7"/>
+                        <line x1="21" y1="12" x2="9" y2="12"/>
+                    </svg>
+                    <span>Logout / Keluar</span>
+                </button>
+            </form>
         </div>
     </aside>
 
@@ -231,7 +230,15 @@
                 </button>
                 <span class="font-bold text-sm text-slate-900">Faency.id</span>
             </div>
-            <a href="{{ route('profil.edit') }}" class="text-xs font-medium text-slate-600 hover:text-slate-900">{{ $userName }}</a>
+            <div class="flex items-center gap-3">
+                <a href="{{ route('profil.edit') }}" class="text-xs font-medium text-slate-600 hover:text-slate-900">{{ $userName }}</a>
+                <form action="{{ route('logout') }}" method="POST" class="inline">
+                    @csrf
+                    <button type="submit" class="px-2.5 py-1 rounded border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-semibold cursor-pointer">
+                        Logout
+                    </button>
+                </form>
+            </div>
         </header>
 
         <main class="flex-1 w-full px-4 sm:px-6 lg:px-8 py-6 sm:py-8 print-full">

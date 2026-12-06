@@ -4,9 +4,23 @@
 
 @section('content')
 <div class="w-full space-y-6">
-    <div>
-        <h1 class="text-xl font-bold text-slate-900 tracking-tight">Pengaturan Akun</h1>
-        <p class="text-sm text-slate-500 mt-0.5">Informasi profil pengguna dan pembaruan kata sandi.</p>
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+            <h1 class="text-xl font-bold text-slate-900 tracking-tight">Pengaturan Akun</h1>
+            <p class="text-sm text-slate-500 mt-0.5">Informasi profil pengguna dan pembaruan kata sandi.</p>
+        </div>
+        <form action="{{ route('logout') }}" method="POST" class="shrink-0">
+            @csrf
+            <button type="submit"
+                    class="inline-flex items-center gap-2 px-4 py-2 rounded-md border border-rose-200 bg-white hover:bg-rose-50 text-rose-600 text-xs font-semibold transition cursor-pointer">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+                    <polyline points="16 17 21 12 16 7"/>
+                    <line x1="21" y1="12" x2="9" y2="12"/>
+                </svg>
+                <span>Logout / Keluar Akun</span>
+            </button>
+        </form>
     </div>
 
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
