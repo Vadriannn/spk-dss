@@ -24,8 +24,13 @@ class KriteriaController extends Controller
             'nama' => ['required', 'string', 'max:100'],
             'deskripsi' => ['nullable', 'string'],
             'enum' => ['required', Rule::in(['benefit', 'cost'])],
-            'bobot_default' => ['required', 'numeric', 'min:0.01'],
+            'jenis_input' => ['nullable', Rule::in(['kuantitatif', 'kualitatif'])],
+            'satuan' => ['nullable', 'string', 'max:30'],
         ]);
+
+        $data['jenis_input'] = $data['jenis_input'] ?? 'kuantitatif';
+        $data['satuan'] = $data['jenis_input'] === 'kuantitatif' ? ($data['satuan'] ?? null) : null;
+        $data['bobot_default'] = null;
 
         Kriteria::create($data);
 
@@ -40,8 +45,12 @@ class KriteriaController extends Controller
             'nama' => ['required', 'string', 'max:100'],
             'deskripsi' => ['nullable', 'string'],
             'enum' => ['required', Rule::in(['benefit', 'cost'])],
-            'bobot_default' => ['required', 'numeric', 'min:0.01'],
+            'jenis_input' => ['nullable', Rule::in(['kuantitatif', 'kualitatif'])],
+            'satuan' => ['nullable', 'string', 'max:30'],
         ]);
+
+        $data['jenis_input'] = $data['jenis_input'] ?? $kriteria->jenis_input ?? 'kuantitatif';
+        $data['satuan'] = $data['jenis_input'] === 'kuantitatif' ? ($data['satuan'] ?? null) : null;
 
         $kriteria->update($data);
 
@@ -58,4 +67,3 @@ class KriteriaController extends Controller
             ->with('success', 'Kriteria ' . $kode . ' berhasil dihapus.');
     }
 }
-

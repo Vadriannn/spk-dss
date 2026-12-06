@@ -13,6 +13,9 @@ class SesiKriteria extends Model
     protected $fillable = [
         'bobot',
         'tipe',
+        'digunakan',
+        'jenis_input',
+        'opsi_kualitatif',
         'sesi_keputusans_id',
         'kriterias_id',
     ];
@@ -21,7 +24,27 @@ class SesiKriteria extends Model
     {
         return [
             'bobot' => 'float',
+            'digunakan' => 'boolean',
+            'opsi_kualitatif' => 'array',
         ];
+    }
+
+    /**
+     * Map qualitative label (case-insensitive) to its configured numeric score in this session.
+     *
+     * @return array<string, float>
+     */
+    public function opsiMap(): array
+    {
+        $map = [];
+        foreach ($this->opsi_kualitatif ?? [] as $item) {
+            $label = trim((string) ($item['label'] ?? ''));
+            if ($label !== '' && isset($item['nilai']) && is_numeric($item['nilai'])) {
+                $map[mb_strtolower($label)] = (float) $item['nilai'];
+            }
+        }
+
+        return $map;
     }
 
     public function sesiKeputusan(): BelongsTo
@@ -49,4 +72,3 @@ class SesiKriteria extends Model
         return $this->hasMany(DetailPerhitungan::class, 'sesi_kriterias_id');
     }
 }
-

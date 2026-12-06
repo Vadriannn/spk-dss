@@ -15,7 +15,7 @@ class RiwayatPerhitunganController extends Controller
             'user',
             'hasilPerhitungans' => fn ($q) => $q->orderBy('ranking')->with('sesiAlternatif.alternatif'),
         ])
-            ->withCount('hasilPerhitungans')
+            ->withCount(['hasilPerhitungans', 'idealPerhitungans'])
             ->latest('id')
             ->paginate(15);
 
@@ -25,23 +25,29 @@ class RiwayatPerhitunganController extends Controller
     public function show(RiwayatPerhitungan $riwayatPerhitungan): View
     {
         $riwayatPerhitungan->load([
-            'sesiKeputusan.sesiKriterias' => fn ($q) => $q->orderBy('id')->with('kriteria'),
-            'sesiKeputusan.sesiAlternatifs' => fn ($q) => $q->orderBy('id')->with('alternatif'),
+            'sesiKeputusan',
             'user',
-            'idealPerhitungans.sesiKriteria.kriteria',
+            'idealPerhitungans' => fn ($q) => $q->orderBy('sesi_kriterias_id')->with('sesiKriteria.kriteria'),
             'detailPerhitungans',
             'hasilPerhitungans' => fn ($q) => $q->orderBy('ranking')->with('sesiAlternatif.alternatif'),
         ]);
 
-        $sesiKriterias = $riwayatPerhitungan->sesiKeputusan->sesiKriterias;
-        $sesiAlternatifs = $riwayatPerhitungan->sesiKeputusan->sesiAlternatifs;
-        $totalBobot = (float) $sesiKriterias->sum('bobot');
+        // Only criteria & alternatives actually included in THIS calculation snapshot
+        $ideals = $riwayatPerhitungan->idealPerhitungans;
+        $sesiKriterias = $ideals->map(fn ($i) => $i->sesiKriteria)->filter()->values();
+        $sesiAlternatifs = $riwayatPerhitungan->hasilPerhitungans
+            ->sortBy('sesi_alternatif_id')
+            ->map(fn ($h) => $h->sesiAlternatif)
+            ->filter()
+            ->values();
+
+        $totalBobot = (float) $ideals->sum('bobot');
 
         $detailsByAltKrit = $riwayatPerhitungan->detailPerhitungans->keyBy(
             fn ($d): string => "{$d->sesi_alternatif_id}_{$d->sesi_kriterias_id}"
         );
 
-        $idealsByKrit = $riwayatPerhitungan->idealPerhitungans->keyBy('sesi_kriterias_id');
+        $idealsByKrit = $ideals->keyBy('sesi_kriterias_id');
 
         return view('riwayat_perhitungans.show', compact(
             'riwayatPerhitungan',
@@ -61,4 +67,3 @@ class RiwayatPerhitunganController extends Controller
             ->with('success', 'Riwayat perhitungan berhasil dihapus.');
     }
 }
-

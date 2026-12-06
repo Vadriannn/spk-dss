@@ -12,6 +12,9 @@ class IdealPerhitungan extends Model
     protected $fillable = [
         'ideal_positif',
         'ideal_negatif',
+        'bobot',
+        'bobot_normalisasi',
+        'tipe',
         'sesi_kriterias_id',
         'riwayat_perhitungans_id',
     ];
@@ -21,6 +24,8 @@ class IdealPerhitungan extends Model
         return [
             'ideal_positif' => 'float',
             'ideal_negatif' => 'float',
+            'bobot' => 'float',
+            'bobot_normalisasi' => 'float',
         ];
     }
 
@@ -34,4 +39,3 @@ class IdealPerhitungan extends Model
         return $this->belongsTo(RiwayatPerhitungan::class, 'riwayat_perhitungans_id');
     }
 }
-

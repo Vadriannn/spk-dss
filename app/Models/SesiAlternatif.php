@@ -13,7 +13,15 @@ class SesiAlternatif extends Model
     protected $fillable = [
         'sesi_keputusans_id',
         'alternatifs_id',
+        'digunakan',
     ];
+
+    protected function casts(): array
+    {
+        return [
+            'digunakan' => 'boolean',
+        ];
+    }
 
     public function sesiKeputusan(): BelongsTo
     {
@@ -40,4 +48,3 @@ class SesiAlternatif extends Model
         return $this->hasMany(HasilPerhitungan::class, 'sesi_alternatif_id');
     }
 }
-

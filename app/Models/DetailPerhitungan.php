@@ -11,6 +11,7 @@ class DetailPerhitungan extends Model
 
     protected $fillable = [
         'nilai_awal',
+        'nilai_label',
         'nilai_normalisasi',
         'nilai_terbobot',
         'riwayat_perhitungans_id',
@@ -42,4 +43,3 @@ class DetailPerhitungan extends Model
         return $this->belongsTo(SesiAlternatif::class, 'sesi_alternatif_id');
     }
 }
-

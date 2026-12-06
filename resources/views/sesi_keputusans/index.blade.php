@@ -8,7 +8,7 @@
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
             <h1 class="text-xl font-bold text-slate-900 tracking-tight">Penilaian Supplier</h1>
-            <p class="text-sm text-slate-500 mt-0.5">Pilih sesi evaluasi untuk mengisi skor supplier dan menghitung rekomendasi terbaik.</p>
+            <p class="text-sm text-slate-500 mt-0.5">Pilih sesi evaluasi untuk mengisi skor (kuantitatif/kualitatif), memilih kriteria aktif, dan menghitung rekomendasi.</p>
         </div>
         <button type="button" onclick="openModal('modal-create-sesi')"
                 class="px-4 py-2 rounded-md bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold transition cursor-pointer shrink-0">
@@ -112,7 +112,7 @@
         <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
             <div>
                 <h2 class="text-base font-bold text-slate-900">Buat Sesi Penilaian Baru</h2>
-                <p class="text-xs text-slate-500 mt-0.5">Tentukan nama evaluasi serta kriteria dan supplier yang ingin disertakan.</p>
+                <p class="text-xs text-slate-500 mt-0.5">Pilih kriteria dan daftar supplier awal. Bobot baru akan diminta saat Anda menjalankan perhitungan.</p>
             </div>
             <button type="button" onclick="closeModal('modal-create-sesi')" class="text-slate-400 hover:text-slate-600 p-1 cursor-pointer">
                 <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
@@ -127,10 +127,21 @@
                        class="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-teal-700 focus:outline-none focus:ring-3 focus:ring-teal-700/15">
             </div>
 
-            <div>
-                <label class="block text-xs font-semibold text-slate-700 mb-1.5">Catatan / Tujuan (Opsional)</label>
-                <input type="text" name="deskripsi" placeholder="Contoh: Seleksi pemasok kategori jaket & kemeja flanel"
-                       class="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-teal-700 focus:outline-none focus:ring-3 focus:ring-teal-700/15">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1.5">Catatan / Tujuan (Opsional)</label>
+                    <input type="text" name="deskripsi" placeholder="Catatan singkat sesi"
+                           class="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-teal-700 focus:outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1.5">Salin Skor Awal Dari</label>
+                    <select name="copy_from_sesi_id" class="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm focus:border-teal-700 focus:outline-none">
+                        <option value="">Kosong (Isi Baru dari Awal)</option>
+                        @foreach ($sesis as $s)
+                            <option value="{{ $s->id }}">{{ $s->nama }}</option>
+                        @endforeach
+                    </select>
+                </div>
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -139,7 +150,7 @@
                         <label class="text-xs font-semibold text-slate-700">Kriteria ({{ $kriterias->count() }})</label>
                         <button type="button" onclick="toggleCheckboxes('chk-kriteria')" class="text-[11px] font-medium text-teal-700 hover:underline cursor-pointer">Pilih/Batal Semua</button>
                     </div>
-                    <div class="max-h-44 overflow-y-auto border border-slate-200 rounded-md p-2.5 space-y-1.5 bg-slate-50/50 text-xs">
+                    <div class="max-h-40 overflow-y-auto border border-slate-200 rounded-md p-2.5 space-y-1.5 bg-slate-50/50 text-xs">
                         @foreach ($kriterias as $k)
                             <label class="flex items-center gap-2 cursor-pointer py-0.5">
                                 <input type="checkbox" name="kriteria_ids[]" value="{{ $k->id }}" checked class="chk-kriteria rounded border-slate-300 text-teal-700 focus:ring-teal-700">
@@ -154,7 +165,7 @@
                         <label class="text-xs font-semibold text-slate-700">Supplier Awal ({{ $alternatifs->count() }})</label>
                         <button type="button" onclick="toggleCheckboxes('chk-alternatif')" class="text-[11px] font-medium text-teal-700 hover:underline cursor-pointer">Pilih/Batal Semua</button>
                     </div>
-                    <div class="max-h-44 overflow-y-auto border border-slate-200 rounded-md p-2.5 space-y-1.5 bg-slate-50/50 text-xs">
+                    <div class="max-h-40 overflow-y-auto border border-slate-200 rounded-md p-2.5 space-y-1.5 bg-slate-50/50 text-xs">
                         @foreach ($alternatifs as $a)
                             <label class="flex items-center gap-2 cursor-pointer py-0.5">
                                 <input type="checkbox" name="alternatif_ids[]" value="{{ $a->id }}" checked class="chk-alternatif rounded border-slate-300 text-teal-700 focus:ring-teal-700">

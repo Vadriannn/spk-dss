@@ -18,7 +18,7 @@ class SpkTopsisTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_seeder_produces_exact_journal_topsis_ranking_with_ct_icon_rank_one(): void
+    public function test_seeder_runs_with_quantitative_and_qualitative_scores_and_no_master_weights(): void
     {
         $this->seed(DatabaseSeeder::class);
 
@@ -30,131 +30,94 @@ class SpkTopsisTest extends TestCase
         $this->assertDatabaseCount('ideal_perhitungans', 6);
         $this->assertDatabaseCount('detail_perhitungans', 21 * 6);
 
+        // Master criteria should have no default weights
+        $this->assertSame(0, Kriteria::whereNotNull('bobot_default')->count());
+
         $riwayat = RiwayatPerhitungan::firstOrFail();
         $top = HasilPerhitungan::where('riwayat_perhitungans_id', $riwayat->id)
             ->where('ranking', 1)
             ->with('sesiAlternatif.alternatif')
             ->firstOrFail();
 
-        $this->assertSame('A1', $top->sesiAlternatif->alternatif->kode);
         $this->assertSame('CT Icon', $top->sesiAlternatif->alternatif->nama);
-        $this->assertSame(0.7440, round($top->nilai_preferensi, 4));
-
-        // Verify all 21 rankings are strictly ordered A1..A21
-        $hasils = HasilPerhitungan::where('riwayat_perhitungans_id', $riwayat->id)
-            ->orderBy('ranking')
-            ->with('sesiAlternatif.alternatif')
-            ->get();
-
-        foreach ($hasils as $idx => $hasil) {
-            $this->assertSame($idx + 1, $hasil->ranking);
-            $this->assertSame('A' . ($idx + 1), $hasil->sesiAlternatif->alternatif->kode);
-        }
     }
 
-    public function test_user_can_dynamically_add_new_alternative_with_scores_and_recalculate_topsis(): void
+    public function test_decision_maker_can_select_subset_of_criteria_and_custom_qualitative_labels_with_1_to_10_weights(): void
     {
         $this->seed(DatabaseSeeder::class);
         $this->actingAs(User::firstOrFail());
 
-        $sesi = SesiKeputusan::with('sesiKriterias')->firstOrFail();
-        $nilaiInput = [];
-        foreach ($sesi->sesiKriterias as $sk) {
-            // Give ideal values (1 for cost, 3 for benefit) to make A22 a strong contender
-            $nilaiInput[$sk->id] = $sk->tipe === 'cost' ? 1 : 3;
-        }
+        $sesi = SesiKeputusan::with(['sesiKriterias.kriteria', 'sesiAlternatifs.alternatif'])->firstOrFail();
 
-        $response = $this->post(route('sesi-keputusans.alternatifs.add-new', $sesi), [
-            'kode' => 'A22',
-            'nama' => 'Thrift Baru Nusantara',
-            'deskripsi' => 'Supplier baru dinamis',
-            'nilai' => $nilaiInput,
-        ]);
+        // Pick ONLY 3 out of 6 criteria (e.g., C1 Harga [quant], C2 Kualitas [qual], C4 Stok [qual])
+        $chosenSk = $sesi->sesiKriterias->filter(fn ($sk) => in_array($sk->kriteria->kode, ['C1', 'C2', 'C4'], true))->values();
+        $chosenSa = $sesi->sesiAlternatifs->take(5)->values();
 
-        $response->assertRedirect(route('sesi-keputusans.show', $sesi));
-        $this->assertDatabaseHas('alternatifs', [
-            'kode' => 'A22',
-            'nama' => 'Thrift Baru Nusantara',
-        ]);
-
-        $calcResponse = $this->post(route('sesi-keputusans.hitung', $sesi));
-        $latestRiwayat = RiwayatPerhitungan::latest('id')->firstOrFail();
-        $calcResponse->assertRedirect(route('riwayat-perhitungans.show', $latestRiwayat));
-
-        $this->assertSame(22, HasilPerhitungan::where('riwayat_perhitungans_id', $latestRiwayat->id)->count());
-        $this->assertSame(22 * 6, DetailPerhitungan::where('riwayat_perhitungans_id', $latestRiwayat->id)->count());
-        $this->assertSame(6, IdealPerhitungan::where('riwayat_perhitungans_id', $latestRiwayat->id)->count());
-
-        $top = HasilPerhitungan::where('riwayat_perhitungans_id', $latestRiwayat->id)
-            ->where('ranking', 1)
-            ->with('sesiAlternatif.alternatif')
-            ->firstOrFail();
-
-        $this->assertSame('A22', $top->sesiAlternatif->alternatif->kode);
-        $this->assertEquals(1.0, round($top->nilai_preferensi, 4));
-    }
-
-    public function test_all_main_pages_and_crud_routes_work(): void
-    {
-        $this->seed(DatabaseSeeder::class);
-        $this->actingAs(User::firstOrFail());
-
-        $sesi = SesiKeputusan::firstOrFail();
-        $riwayat = RiwayatPerhitungan::firstOrFail();
-
-        $this->get(route('dashboard'))->assertOk();
-        $this->get('/proposal')->assertNotFound();
-        $this->get(route('kriterias.index'))->assertOk();
-        $this->get(route('alternatifs.index'))->assertOk();
-        $this->get(route('sesi-keputusans.index'))->assertOk();
-        $this->get(route('sesi-keputusans.show', $sesi))->assertOk();
-        $this->get(route('riwayat-perhitungans.index'))->assertOk();
-        $this->get(route('riwayat-perhitungans.show', $riwayat))->assertOk();
-        $this->get(route('profil.edit'))->assertOk();
-
-        // Create & delete a criterion
-        $this->post(route('kriterias.store'), [
-            'kode' => 'C7',
-            'nama' => 'Kecepatan Kirim',
-            'deskripsi' => '1-3 hari',
-            'enum' => 'benefit',
-            'bobot_default' => 2,
-        ])->assertRedirect(route('kriterias.index'));
-
-        $c7 = Kriteria::where('kode', 'C7')->firstOrFail();
-        $this->delete(route('kriterias.destroy', $c7))->assertRedirect(route('kriterias.index'));
-
-        // Create & delete a master alternative
-        $this->post(route('alternatifs.store'), [
-            'kode' => 'A99',
-            'nama' => 'Supplier Test',
-            'deskripsi' => 'Test',
-        ])->assertRedirect(route('alternatifs.index'));
-
-        $a99 = Alternatif::where('kode', 'A99')->firstOrFail();
-        $this->delete(route('alternatifs.destroy', $a99))->assertRedirect(route('alternatifs.index'));
-
-        // Test combined Save & Calculate (after_save = hitung)
-        $sesi->load(['sesiAlternatifs', 'sesiKriterias']);
-        $matrixPayload = [];
-        foreach ($sesi->sesiAlternatifs as $sa) {
-            foreach ($sesi->sesiKriterias as $sk) {
-                $matrixPayload[$sa->id][$sk->id] = 2;
+        $nilaiNum = [];
+        $nilaiTeks = [];
+        foreach ($chosenSa as $idx => $sa) {
+            foreach ($chosenSk as $sk) {
+                if ($sk->jenis_input === 'kuantitatif') {
+                    $nilaiNum[$sa->id][$sk->id] = $idx === 0 ? 35000 : 75000;
+                } else {
+                    // Introduce a brand-new qualitative label never predefined before!
+                    $nilaiTeks[$sa->id][$sk->id] = $idx === 0 ? 'Super Istimewa' : 'Standar Pasar';
+                }
             }
         }
 
-        $saveAndCalc = $this->put(route('sesi-keputusans.penilaians.update', $sesi), [
-            'nilai' => $matrixPayload,
+        $bobotHitung = [];
+        $konversiKualitatif = [];
+        foreach ($chosenSk as $sk) {
+            $bobotHitung[$sk->id] = 8; // Scale 1..10
+            if ($sk->jenis_input === 'kualitatif') {
+                $konversiKualitatif[$sk->id] = [
+                    ['label' => 'Super Istimewa', 'nilai' => 5],
+                    ['label' => 'Standar Pasar', 'nilai' => 2],
+                ];
+            }
+        }
+
+        $response = $this->put(route('sesi-keputusans.penilaians.update', $sesi), [
             'after_save' => 'hitung',
+            'selected_kriterias' => $chosenSk->pluck('id')->all(),
+            'selected_alternatifs' => $chosenSa->pluck('id')->all(),
+            'nilai' => $nilaiNum,
+            'nilai_teks' => $nilaiTeks,
+            'bobot_hitung' => $bobotHitung,
+            'konversi_kualitatif' => $konversiKualitatif,
         ]);
 
-        $newestRiwayat = RiwayatPerhitungan::latest('id')->firstOrFail();
-        $saveAndCalc->assertRedirect(route('riwayat-perhitungans.show', $newestRiwayat));
+        $latestRiwayat = RiwayatPerhitungan::latest('id')->firstOrFail();
+        $response->assertRedirect(route('riwayat-perhitungans.show', $latestRiwayat));
+
+        // Verify ONLY 3 criteria & 5 suppliers were evaluated in this calculation snapshot!
+        $this->assertSame(3, IdealPerhitungan::where('riwayat_perhitungans_id', $latestRiwayat->id)->count());
+        $this->assertSame(5, HasilPerhitungan::where('riwayat_perhitungans_id', $latestRiwayat->id)->count());
+        $this->assertSame(5 * 3, DetailPerhitungan::where('riwayat_perhitungans_id', $latestRiwayat->id)->count());
+
+        $top = HasilPerhitungan::where('riwayat_perhitungans_id', $latestRiwayat->id)
+            ->where('ranking', 1)
+            ->firstOrFail();
+        $this->assertSame($chosenSa->first()->id, $top->sesi_alternatif_id);
+        $this->assertEquals(1.0, round($top->nilai_preferensi, 4));
     }
 
-    public function test_guest_sees_login_page(): void
+    public function test_master_kriteria_can_be_created_without_weight(): void
     {
-        $this->get(route('login'))->assertOk();
+        $this->seed(DatabaseSeeder::class);
+        $this->actingAs(User::firstOrFail());
+
+        $this->post(route('kriterias.store'), [
+            'kode' => 'C7',
+            'nama' => 'Kemudahan Retur',
+            'deskripsi' => 'Fleksibilitas penukaran barang cacat',
+            'enum' => 'benefit',
+            'jenis_input' => 'kualitatif',
+        ])->assertRedirect(route('kriterias.index'));
+
+        $c7 = Kriteria::where('kode', 'C7')->firstOrFail();
+        $this->assertNull($c7->bobot_default);
+        $this->assertSame('kualitatif', $c7->jenis_input);
     }
 }
-

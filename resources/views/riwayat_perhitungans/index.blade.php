@@ -7,7 +7,7 @@
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
             <h1 class="text-xl font-bold text-slate-900 tracking-tight">Hasil &amp; Riwayat Evaluasi</h1>
-            <p class="text-sm text-slate-500 mt-0.5">Arsip hasil perhitungan peringkat supplier dari seluruh sesi penilaian.</p>
+            <p class="text-sm text-slate-500 mt-0.5">Arsip hasil perhitungan peringkat supplier beserta konfigurasi kriteria dan bobotnya.</p>
         </div>
         <a href="{{ route('sesi-keputusans.index') }}"
            class="px-4 py-2 rounded-md bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold transition shrink-0">
@@ -23,7 +23,7 @@
                         <tr>
                             <th class="px-5 py-3.5 text-left">Tanggal &amp; Waktu</th>
                             <th class="px-4 py-3.5 text-left">Sesi Evaluasi</th>
-                            <th class="px-4 py-3.5 text-center">Kandidat</th>
+                            <th class="px-4 py-3.5 text-left">Cakupan Hitung</th>
                             <th class="px-4 py-3.5 text-left">Peringkat #1</th>
                             <th class="px-4 py-3.5 text-left">Dihitung Oleh</th>
                             <th class="px-5 py-3.5 text-right">Tindakan</th>
@@ -41,8 +41,8 @@
                                         {{ $r->sesiKeputusan->nama }}
                                     </a>
                                 </td>
-                                <td class="px-4 py-3.5 text-center text-xs text-slate-600 tabular-nums">
-                                    {{ $r->hasil_perhitungans_count }} supplier
+                                <td class="px-4 py-3.5 text-xs text-slate-600 whitespace-nowrap tabular-nums">
+                                    {{ $r->hasil_perhitungans_count }} supplier &middot; {{ $r->ideal_perhitungans_count }} kriteria
                                 </td>
                                 <td class="px-4 py-3.5 text-xs whitespace-nowrap">
                                     @if ($top)

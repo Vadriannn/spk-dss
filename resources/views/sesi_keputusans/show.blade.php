@@ -4,9 +4,23 @@
 
 @section('content')
 @php
-    $activeTab = request('tab') === 'bobot' ? 'bobot' : 'matriks';
-    $totalBobot = max(0.0001, (float) $sesiKeputusan->sesiKriterias->sum('bobot'));
+    $activeTab = request('tab') === 'kriteria' ? 'kriteria' : 'matriks';
     $canCalculate = $sesiKeputusan->sesiAlternatifs->isNotEmpty() && $sesiKeputusan->sesiKriterias->isNotEmpty();
+
+    // Prepare JSON metadata for JS Calculation Modal (weights & saved qualitative options)
+    $kriteriaMeta = [];
+    foreach ($sesiKeputusan->sesiKriterias as $sk) {
+        $kriteriaMeta[$sk->id] = [
+            'id' => $sk->id,
+            'kode' => $sk->kriteria->kode,
+            'nama' => $sk->kriteria->nama,
+            'tipe' => $sk->tipe,
+            'jenis_input' => $sk->jenis_input ?? 'kuantitatif',
+            'satuan' => $sk->kriteria->satuan,
+            'bobot_terakhir' => $sk->bobot ? (float) $sk->bobot : 5,
+            'opsi_map' => $sk->opsiMap(),
+        ];
+    }
 @endphp
 
 <div class="space-y-5">
@@ -41,9 +55,9 @@
                 </a>
             @endif
             @if ($canCalculate)
-                <button type="button" onclick="submitSaveAndCalculate()"
+                <button type="button" onclick="openHitungConfigModal()"
                         class="px-4 py-2 rounded-md bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold transition cursor-pointer">
-                    Simpan &amp; Hitung Peringkat
+                    Isi Bobot &amp; Hitung Peringkat &rarr;
                 </button>
             @endif
         </div>
@@ -54,13 +68,13 @@
         <div class="flex items-center gap-6 -mb-px text-sm">
             <button type="button" id="tab-btn-matriks" onclick="switchWorkspaceTab('matriks')"
                     class="py-3 border-b-2 font-semibold text-[13.5px] transition cursor-pointer flex items-center gap-2 {{ $activeTab === 'matriks' ? 'border-teal-700 text-teal-800' : 'border-transparent text-slate-500 hover:text-slate-800' }}">
-                <span>1. Tabel Skor Supplier</span>
+                <span>1. Skor &amp; Pilihan Kriteria/Supplier</span>
                 <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[11px] tabular-nums">{{ $sesiKeputusan->sesiAlternatifs->count() }}</span>
             </button>
 
-            <button type="button" id="tab-btn-bobot" onclick="switchWorkspaceTab('bobot')"
-                    class="py-3 border-b-2 font-semibold text-[13.5px] transition cursor-pointer flex items-center gap-2 {{ $activeTab === 'bobot' ? 'border-teal-700 text-teal-800' : 'border-transparent text-slate-500 hover:text-slate-800' }}">
-                <span>2. Bobot &amp; Kriteria</span>
+            <button type="button" id="tab-btn-kriteria" onclick="switchWorkspaceTab('kriteria')"
+                    class="py-3 border-b-2 font-semibold text-[13.5px] transition cursor-pointer flex items-center gap-2 {{ $activeTab === 'kriteria' ? 'border-teal-700 text-teal-800' : 'border-transparent text-slate-500 hover:text-slate-800' }}">
+                <span>2. Pengaturan Kriteria Sesi</span>
                 <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[11px] tabular-nums">{{ $sesiKeputusan->sesiKriterias->count() }}</span>
             </button>
         </div>
@@ -68,13 +82,13 @@
         @if ($latestRiwayat)
             <a href="{{ route('riwayat-perhitungans.show', $latestRiwayat) }}"
                class="text-xs font-semibold text-teal-700 hover:text-teal-800 py-2">
-                3. Buka Laporan Peringkat Terakhir &rarr;
+                Laporan Peringkat Terakhir &rarr;
             </a>
         @endif
     </div>
 
     <!-- ========================================== -->
-    <!-- TAB 1: MATRIKS PENILAIAN SKOR SUPPLIER     -->
+    <!-- TAB 1: MATRIKS PENILAIAN & PILIH KANDIDAT  -->
     <!-- ========================================== -->
     <div id="panel-matriks" class="{{ $activeTab === 'matriks' ? '' : 'hidden' }} space-y-4">
         <!-- Toolbar -->
@@ -87,12 +101,6 @@
             </div>
 
             <div class="flex flex-wrap items-center gap-2">
-                <button type="button" onclick="document.getElementById('scale-guide').classList.toggle('hidden')"
-                        class="px-3 py-1.5 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium transition cursor-pointer inline-flex items-center gap-1.5">
-                    <svg class="w-3.5 h-3.5 text-teal-700" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
-                    <span>Panduan Arti Nilai</span>
-                </button>
-
                 <button type="button" onclick="openModal('modal-add-supplier')"
                         class="px-3.5 py-1.5 rounded-md border border-teal-700 bg-white hover:bg-teal-50 text-teal-800 text-xs font-semibold transition cursor-pointer">
                     + Tambah Supplier ke Sesi
@@ -100,28 +108,10 @@
             </div>
         </div>
 
-        <!-- Collapsible Scale Reference Panel (Visible by default if few suppliers, toggleable anytime) -->
-        <div id="scale-guide" class="bg-white border border-slate-200 rounded-lg p-4">
-            <div class="flex items-center justify-between mb-2.5">
-                <div class="text-xs font-bold text-slate-800">Acuan Skala Penilaian Kriteria</div>
-                <button type="button" onclick="document.getElementById('scale-guide').classList.add('hidden')" class="text-[11px] text-slate-400 hover:text-slate-600 cursor-pointer">Sembunyikan</button>
-            </div>
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs">
-                @foreach ($sesiKeputusan->sesiKriterias as $sk)
-                    <div class="rounded-md border border-slate-200/80 bg-slate-50/60 px-3 py-2">
-                        <div class="flex items-center justify-between gap-2">
-                            <span class="font-semibold text-slate-900">{{ $sk->kriteria->kode }} &middot; {{ $sk->kriteria->nama }}</span>
-                            @if ($sk->tipe === 'cost')
-                                <span class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-50 text-amber-800 border border-amber-200/80">Biaya (Kecil = Baik)</span>
-                            @else
-                                <span class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-teal-50 text-teal-800 border border-teal-200/80">Keuntungan (Besar = Baik)</span>
-                            @endif
-                        </div>
-                        <p class="text-[11px] text-slate-500 mt-1 leading-relaxed">
-                            {{ $sk->kriteria->deskripsi ?: 'Masukkan nilai numerik sesuai performa supplier.' }}
-                        </p>
-                    </div>
-                @endforeach
+        <!-- Concise Guide Strip -->
+        <div class="bg-white border border-slate-200 rounded-lg px-4 py-3 text-xs text-slate-600 flex flex-wrap items-center justify-between gap-2">
+            <div>
+                <strong class="text-slate-800">Petunjuk:</strong> Centang <strong>kriteria</strong> (di judul kolom) dan <strong>supplier</strong> (di kiri baris) yang ingin diikutkan. Kolom <em>Kualitatif</em> bebas diisi teks/kategori apa saja, lalu bobot (1&ndash;10) dan konversi angkanya akan diminta saat klik <strong>Isi Bobot &amp; Hitung Peringkat</strong>.
             </div>
         </div>
 
@@ -133,56 +123,121 @@
                     @method('PUT')
                     <input type="hidden" name="after_save" id="matriks-after-save" value="stay">
 
+                    <!-- Datalists for Qualitative Autocomplete Suggestions (Non-restrictive!) -->
+                    @foreach ($sesiKeputusan->sesiKriterias as $sk)
+                        @if (($sk->jenis_input ?? 'kuantitatif') === 'kualitatif')
+                            @php
+                                $existingLabels = collect($sk->opsi_kualitatif ?? [])->pluck('label')->filter()->all();
+                                foreach ($sesiKeputusan->sesiAlternatifs as $saTmp) {
+                                    $pTmp = $penilaians["{$saTmp->id}_{$sk->id}"] ?? null;
+                                    if ($pTmp && $pTmp->nilai_teks) {
+                                        $existingLabels[] = trim($pTmp->nilai_teks);
+                                    }
+                                }
+                                $uniqueLabels = array_values(array_unique(array_filter($existingLabels)));
+                            @endphp
+                            <datalist id="dl-sk-{{ $sk->id }}">
+                                @foreach ($uniqueLabels as $lbl)
+                                    <option value="{{ $lbl }}"></option>
+                                @endforeach
+                            </datalist>
+                        @endif
+                    @endforeach
+
                     <div class="overflow-x-auto">
                         <table class="min-w-full divide-y divide-slate-200 text-xs">
                             <thead class="bg-slate-50/90 text-slate-700">
                                 <tr>
-                                    <th class="px-4 py-3 text-left font-semibold text-slate-500 uppercase tracking-wider text-[11px] w-16">Kode</th>
-                                    <th class="px-4 py-3 text-left font-semibold text-slate-500 uppercase tracking-wider text-[11px] min-w-[190px]">Nama Supplier</th>
+                                    <th class="px-3.5 py-3 text-center w-10" title="Pilih/batal semua supplier">
+                                        <input type="checkbox" id="chk-all-suppliers"
+                                               onchange="toggleAllSuppliers(this.checked)"
+                                               {{ $sesiKeputusan->sesiAlternatifs->every(fn($sa) => $sa->digunakan) ? 'checked' : '' }}
+                                               class="rounded border-slate-300 text-teal-700 focus:ring-teal-700 cursor-pointer">
+                                    </th>
+                                    <th class="px-3 py-3 text-left font-semibold text-slate-500 uppercase tracking-wider text-[11px] w-16">Kode</th>
+                                    <th class="px-3 py-3 text-left font-semibold text-slate-500 uppercase tracking-wider text-[11px] min-w-[180px]">Nama Supplier</th>
                                     @foreach ($sesiKeputusan->sesiKriterias as $sk)
-                                        @php $proporsi = round(($sk->bobot / $totalBobot) * 100, 0); @endphp
-                                        <th class="px-3 py-3 text-center min-w-[120px]" title="{{ $sk->kriteria->deskripsi }}">
-                                            <div class="font-semibold text-slate-900 text-xs leading-snug">{{ $sk->kriteria->nama }}</div>
-                                            <div class="mt-0.5 flex items-center justify-center gap-1 text-[10.5px] font-normal text-slate-500 tabular-nums">
-                                                <span>{{ $sk->kriteria->kode }}</span>
+                                        @php $isQual = ($sk->jenis_input ?? 'kuantitatif') === 'kualitatif'; @endphp
+                                        <th class="px-3 py-3 text-center min-w-[145px] krit-col-{{ $sk->id }} {{ $sk->digunakan ? '' : 'opacity-45 bg-slate-100/60' }} transition"
+                                            title="{{ $sk->kriteria->deskripsi }}">
+                                            <label class="inline-flex items-center justify-center gap-1.5 cursor-pointer select-none">
+                                                <input type="checkbox" name="selected_kriterias[]" value="{{ $sk->id }}"
+                                                       data-sk-id="{{ $sk->id }}"
+                                                       onchange="onToggleKriteria({{ $sk->id }}, this.checked)"
+                                                       {{ $sk->digunakan ? 'checked' : '' }}
+                                                       class="chk-krit-col rounded border-slate-300 text-teal-700 focus:ring-teal-700 cursor-pointer">
+                                                <span class="font-semibold text-slate-900 text-xs leading-snug">{{ $sk->kriteria->nama }}</span>
+                                            </label>
+                                            <div class="mt-1 flex flex-wrap items-center justify-center gap-1 text-[10px] font-normal">
+                                                <span class="text-slate-400 font-medium">{{ $sk->kriteria->kode }}</span>
                                                 <span>&middot;</span>
-                                                <span>{{ $proporsi }}%</span>
-                                                <span>&middot;</span>
-                                                <span class="{{ $sk->tipe === 'cost' ? 'text-amber-700 font-medium' : 'text-teal-700 font-medium' }}">
-                                                    {{ $sk->tipe === 'cost' ? 'Biaya' : 'Benefit' }}
+                                                <span class="px-1.5 py-0.2 rounded {{ $isQual ? 'bg-sky-50 text-sky-800' : 'bg-slate-200/70 text-slate-700' }}">
+                                                    {{ $isQual ? 'Kualitatif' : ('Angka' . ($sk->kriteria->satuan ? ' (' . $sk->kriteria->satuan . ')' : '')) }}
+                                                </span>
+                                                <span class="px-1.5 py-0.2 rounded {{ $sk->tipe === 'cost' ? 'bg-amber-50 text-amber-800' : 'bg-teal-50 text-teal-800' }}">
+                                                    {{ $sk->tipe === 'cost' ? 'Cost' : 'Benefit' }}
                                                 </span>
                                             </div>
                                         </th>
                                     @endforeach
-                                    <th class="px-4 py-3 text-right font-semibold text-slate-500 uppercase tracking-wider text-[11px] w-16">Aksi</th>
+                                    <th class="px-3.5 py-3 text-right font-semibold text-slate-500 uppercase tracking-wider text-[11px] w-14">Aksi</th>
                                 </tr>
                             </thead>
                             <tbody id="matriks-tbody" class="divide-y divide-slate-100">
                                 @foreach ($sesiKeputusan->sesiAlternatifs as $sa)
-                                    <tr class="supplier-row hover:bg-slate-50/70 focus-within:bg-teal-50/30 transition"
+                                    <tr class="supplier-row hover:bg-slate-50/70 focus-within:bg-teal-50/30 transition {{ $sa->digunakan ? '' : 'opacity-45 bg-slate-50/50' }}"
+                                        data-sa-id="{{ $sa->id }}"
+                                        data-supplier-name="{{ $sa->alternatif->nama }}"
                                         data-search="{{ mb_strtolower($sa->alternatif->kode . ' ' . $sa->alternatif->nama) }}">
-                                        <td class="px-4 py-2.5 font-semibold text-slate-500 tabular-nums whitespace-nowrap">
+                                        <td class="px-3.5 py-2.5 text-center">
+                                            <input type="checkbox" name="selected_alternatifs[]" value="{{ $sa->id }}"
+                                                   data-sa-id="{{ $sa->id }}"
+                                                   onchange="onToggleSupplier(this)"
+                                                   {{ $sa->digunakan ? 'checked' : '' }}
+                                                   class="chk-alt-row rounded border-slate-300 text-teal-700 focus:ring-teal-700 cursor-pointer">
+                                        </td>
+                                        <td class="px-3 py-2.5 font-semibold text-slate-500 tabular-nums whitespace-nowrap">
                                             {{ $sa->alternatif->kode }}
                                         </td>
-                                        <td class="px-4 py-2.5 font-semibold text-slate-900 text-[13px]">
+                                        <td class="px-3 py-2.5 font-semibold text-slate-900 text-[13px]">
                                             {{ $sa->alternatif->nama }}
                                         </td>
                                         @foreach ($sesiKeputusan->sesiKriterias as $sk)
                                             @php
                                                 $key = "{$sa->id}_{$sk->id}";
-                                                $val = isset($penilaians[$key]) ? (float) $penilaians[$key]->nilai : 2;
-                                                $formattedVal = rtrim(rtrim(number_format($val, 2, '.', ''), '0'), '.');
+                                                $p = $penilaians[$key] ?? null;
+                                                $isQual = ($sk->jenis_input ?? 'kuantitatif') === 'kualitatif';
                                             @endphp
-                                            <td class="px-2.5 py-2 text-center">
-                                                <input type="number" step="0.01" min="0.01"
-                                                       name="nilai[{{ $sa->id }}][{{ $sk->id }}]"
-                                                       value="{{ $formattedVal }}"
-                                                       oninput="markMatriksDirty()"
-                                                       required
-                                                       class="w-20 text-center rounded-md border border-slate-300 bg-white px-2 py-1.5 text-xs font-semibold text-slate-900 tabular-nums focus:border-teal-700 focus:outline-none focus:ring-2 focus:ring-teal-700/15 transition">
+                                            <td class="px-2.5 py-2 text-center krit-col-{{ $sk->id }} {{ $sk->digunakan ? '' : 'opacity-45 bg-slate-100/40' }} transition">
+                                                @if ($isQual)
+                                                    <input type="text"
+                                                           list="dl-sk-{{ $sk->id }}"
+                                                           name="nilai_teks[{{ $sa->id }}][{{ $sk->id }}]"
+                                                           value="{{ $p?->nilai_teks ?? '' }}"
+                                                           data-cell-sa="{{ $sa->id }}"
+                                                           data-cell-sk="{{ $sk->id }}"
+                                                           data-cell-type="kualitatif"
+                                                           placeholder="Ketik / pilih..."
+                                                           oninput="markMatriksDirty()"
+                                                           class="matrix-input w-28 sm:w-32 text-center rounded-md border border-slate-300 bg-white px-2 py-1.5 text-xs font-medium text-slate-900 placeholder:text-slate-400 focus:border-teal-700 focus:outline-none focus:ring-2 focus:ring-teal-700/15 transition">
+                                                @else
+                                                    @php
+                                                        $val = ($p && $p->nilai !== null) ? (float) $p->nilai : '';
+                                                        $formattedVal = $val !== '' ? rtrim(rtrim(number_format($val, 2, '.', ''), '0'), '.') : '';
+                                                    @endphp
+                                                    <input type="number" step="any" min="0.0001"
+                                                           name="nilai[{{ $sa->id }}][{{ $sk->id }}]"
+                                                           value="{{ $formattedVal }}"
+                                                           data-cell-sa="{{ $sa->id }}"
+                                                           data-cell-sk="{{ $sk->id }}"
+                                                           data-cell-type="kuantitatif"
+                                                           placeholder="Angka..."
+                                                           oninput="markMatriksDirty()"
+                                                           class="matrix-input w-24 sm:w-28 text-right rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-900 tabular-nums placeholder:text-slate-400 focus:border-teal-700 focus:outline-none focus:ring-2 focus:ring-teal-700/15 transition">
+                                                @endif
                                             </td>
                                         @endforeach
-                                        <td class="px-4 py-2.5 text-right whitespace-nowrap">
+                                        <td class="px-3.5 py-2.5 text-right whitespace-nowrap">
                                             <button type="submit" form="remove-sa-{{ $sa->id }}"
                                                     onclick="return confirm('Keluarkan {{ addslashes($sa->alternatif->nama) }} dari sesi penilaian ini?')"
                                                     title="Keluarkan dari sesi"
@@ -202,18 +257,77 @@
 
                     <!-- Sticky-style Action Bar -->
                     <div class="px-5 py-3.5 bg-slate-50/90 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                        <div id="matriks-status-hint" class="text-xs text-slate-500">
-                            Seluruh perubahan nilai akan langsung disertakan saat Anda menekan <strong class="text-slate-700">Simpan &amp; Hitung Peringkat</strong>.
+                        <div class="space-y-0.5">
+                            <div id="selection-counter" class="text-xs font-semibold text-slate-800 tabular-nums"></div>
+                            <div id="matriks-status-hint" class="text-[11px] text-slate-500">
+                                Bobot kriteria (skala 1&ndash;10) dan konversi kualitatif akan diatur pada langkah berikutnya.
+                            </div>
                         </div>
                         <div class="flex flex-wrap items-center gap-2.5 shrink-0">
                             <button type="submit" onclick="document.getElementById('matriks-after-save').value='stay'"
                                     class="px-3.5 py-2 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition cursor-pointer">
-                                Simpan Nilai Saja
+                                Simpan Draf Skor
                             </button>
-                            <button type="submit" onclick="document.getElementById('matriks-after-save').value='hitung'"
+                            <button type="button" onclick="openHitungConfigModal()"
                                     class="px-4 py-2 rounded-md bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold transition cursor-pointer">
-                                Simpan &amp; Hitung Peringkat
+                                Isi Bobot &amp; Hitung Peringkat &rarr;
                             </button>
+                        </div>
+                    </div>
+
+                    <!-- ========================================================= -->
+                    <!-- MODAL: KONFIGURASI BOBOT (1-10) & KONVERSI KUALITATIF     -->
+                    <!-- (Berada di dalam #form-matriks agar tersubmit sekaligus!) -->
+                    <!-- ========================================================= -->
+                    <div id="modal-hitung-config" data-modal class="hidden fixed inset-0 z-50 items-center justify-center p-4 bg-slate-900/50"
+                         onclick="if (event.target === this) closeModal('modal-hitung-config')">
+                        <div class="bg-white border border-slate-200 rounded-lg shadow-xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden">
+                            <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between shrink-0">
+                                <div>
+                                    <h2 class="text-base font-bold text-slate-900">Pengaturan Bobot &amp; Konfirmasi Perhitungan</h2>
+                                    <p id="modal-hitung-subtitle" class="text-xs text-slate-500 mt-0.5"></p>
+                                </div>
+                                <button type="button" onclick="closeModal('modal-hitung-config')" class="text-slate-400 hover:text-slate-600 p-1 cursor-pointer">
+                                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
+                                </button>
+                            </div>
+
+                            <div class="p-5 overflow-y-auto space-y-6 text-xs">
+                                <!-- Bagian 1: Bobot Kriteria Terpilih (1 - 10) -->
+                                <div>
+                                    <div class="flex items-center justify-between mb-2">
+                                        <div>
+                                            <h3 class="text-xs font-bold text-slate-900 uppercase tracking-wider">1. Masukkan Bobot Kriteria (Skala 1 &ndash; 10)</h3>
+                                            <p class="text-[11px] text-slate-500 mt-0.5">Nilai 1 = paling rendah kepentingannya, 10 = paling diprioritaskan. Proporsi dihitung otomatis.</p>
+                                        </div>
+                                    </div>
+                                    <div id="modal-bobot-list" class="border border-slate-200 rounded-lg divide-y divide-slate-100 overflow-hidden">
+                                        <!-- Diisi dinamis oleh JS sesuai kriteria yang dicentang -->
+                                    </div>
+                                </div>
+
+                                <!-- Bagian 2: Konversi Nilai Kualitatif (Muncul otomatis jika ada kriteria kualitatif dipilih) -->
+                                <div id="modal-qual-section" class="hidden">
+                                    <div class="mb-2">
+                                        <h3 class="text-xs font-bold text-slate-900 uppercase tracking-wider">2. Konversi Angka untuk Skor Kualitatif</h3>
+                                        <p class="text-[11px] text-slate-500 mt-0.5">Tentukan bobot angka untuk setiap istilah kualitatif yang Anda masukkan pada tabel penilaian.</p>
+                                    </div>
+                                    <div id="modal-qual-list" class="space-y-3">
+                                        <!-- Diisi dinamis oleh JS dari teks unik yang diketik user -->
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-3 shrink-0">
+                                <button type="button" onclick="closeModal('modal-hitung-config')"
+                                        class="px-4 py-2 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold cursor-pointer">
+                                    Kembali ke Tabel
+                                </button>
+                                <button type="submit" onclick="document.getElementById('matriks-after-save').value='hitung'"
+                                        class="px-5 py-2 rounded-md bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold cursor-pointer">
+                                    Hitung Peringkat TOPSIS Sekarang
+                                </button>
+                            </div>
                         </div>
                     </div>
                 </form>
@@ -238,14 +352,14 @@
     </div>
 
     <!-- ========================================== -->
-    <!-- TAB 2: PENGATURAN BOBOT & KRITERIA SESI    -->
+    <!-- TAB 2: PENGATURAN KRITERIA SESI            -->
     <!-- ========================================== -->
-    <div id="panel-bobot" class="{{ $activeTab === 'bobot' ? '' : 'hidden' }} space-y-4">
+    <div id="panel-kriteria" class="{{ $activeTab === 'kriteria' ? '' : 'hidden' }} space-y-4">
         <div class="bg-white border border-slate-200 rounded-lg overflow-hidden">
             <div class="px-5 py-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                 <div>
-                    <h2 class="text-sm font-bold text-slate-900">Bobot Prioritas Kriteria</h2>
-                    <p class="text-xs text-slate-500 mt-0.5">Atur tingkat kepentingan tiap kriteria. Persentase dihitung otomatis sehingga totalnya selalu 100%.</p>
+                    <h2 class="text-sm font-bold text-slate-900">Daftar Kriteria dalam Sesi Ini</h2>
+                    <p class="text-xs text-slate-500 mt-0.5">Atur apakah kriteria dinilai secara Kuantitatif (angka) atau Kualitatif (teks), serta sifat Benefit/Cost-nya.</p>
                 </div>
 
                 @if ($availableKriterias->isNotEmpty())
@@ -257,7 +371,7 @@
                             @endforeach
                         </select>
                         <button type="submit" class="px-3 py-1.5 rounded-md border border-teal-700 text-teal-800 hover:bg-teal-50 text-xs font-semibold cursor-pointer">
-                            + Tambah Kriteria
+                            + Masukkan ke Sesi
                         </button>
                     </form>
                 @endif
@@ -273,17 +387,15 @@
                             <thead class="bg-slate-50/90 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
                                 <tr>
                                     <th class="px-5 py-3 text-left w-20">Kode</th>
-                                    <th class="px-4 py-3 text-left">Kriteria &amp; Acuan</th>
-                                    <th class="px-4 py-3 text-left w-60">Sifat Kriteria</th>
-                                    <th class="px-4 py-3 text-right w-32">Angka Bobot</th>
-                                    <th class="px-4 py-3 text-left w-48">Porsi Pengaruh</th>
-                                    <th class="px-5 py-3 text-right w-16">Aksi</th>
+                                    <th class="px-4 py-3 text-left">Nama Kriteria</th>
+                                    <th class="px-4 py-3 text-left w-56">Jenis Input di Sesi Ini</th>
+                                    <th class="px-4 py-3 text-left w-64">Sifat Kriteria</th>
+                                    <th class="px-5 py-3 text-right w-16">Hapus</th>
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-slate-100">
                                 @foreach ($sesiKeputusan->sesiKriterias as $sk)
-                                    @php $pct = ($sk->bobot / $totalBobot) * 100; @endphp
-                                    <tr class="bobot-row hover:bg-slate-50/60">
+                                    <tr class="hover:bg-slate-50/60">
                                         <td class="px-5 py-3.5 font-semibold text-slate-600 tabular-nums">{{ $sk->kriteria->kode }}</td>
                                         <td class="px-4 py-3.5">
                                             <div class="font-semibold text-slate-900 text-[13px]">{{ $sk->kriteria->nama }}</div>
@@ -292,33 +404,24 @@
                                             @endif
                                         </td>
                                         <td class="px-4 py-3.5">
+                                            <select name="kriterias[{{ $sk->id }}][jenis_input]"
+                                                    class="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-800 focus:border-teal-700 focus:outline-none">
+                                                <option value="kuantitatif" {{ ($sk->jenis_input ?? 'kuantitatif') === 'kuantitatif' ? 'selected' : '' }}>Kuantitatif (Angka Terukur)</option>
+                                                <option value="kualitatif" {{ ($sk->jenis_input ?? 'kuantitatif') === 'kualitatif' ? 'selected' : '' }}>Kualitatif (Kategori Teks)</option>
+                                            </select>
+                                        </td>
+                                        <td class="px-4 py-3.5">
                                             <select name="kriterias[{{ $sk->id }}][tipe]"
                                                     class="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-800 focus:border-teal-700 focus:outline-none">
                                                 <option value="benefit" {{ $sk->tipe === 'benefit' ? 'selected' : '' }}>Keuntungan (Makin tinggi makin baik)</option>
                                                 <option value="cost" {{ $sk->tipe === 'cost' ? 'selected' : '' }}>Biaya (Makin rendah makin baik)</option>
                                             </select>
                                         </td>
-                                        <td class="px-4 py-3.5 text-right">
-                                            <input type="number" step="0.01" min="0.01"
-                                                   name="kriterias[{{ $sk->id }}][bobot]"
-                                                   value="{{ rtrim(rtrim(number_format((float) $sk->bobot, 2, '.', ''), '0'), '.') }}"
-                                                   oninput="recalcBobotPreview()"
-                                                   required
-                                                   class="bobot-input w-24 text-right rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-900 tabular-nums focus:border-teal-700 focus:outline-none focus:ring-2 focus:ring-teal-700/15">
-                                        </td>
-                                        <td class="px-4 py-3.5">
-                                            <div class="flex items-center gap-2.5">
-                                                <div class="flex-1 bg-slate-100 rounded-full h-1.5 overflow-hidden">
-                                                    <div class="bobot-bar bg-teal-700 h-1.5 rounded-full transition-all" style="width: {{ round($pct, 1) }}%"></div>
-                                                </div>
-                                                <span class="bobot-pct w-12 text-right font-semibold text-slate-700 tabular-nums">{{ number_format($pct, 1) }}%</span>
-                                            </div>
-                                        </td>
                                         <td class="px-5 py-3.5 text-right">
                                             @if ($sesiKeputusan->sesiKriterias->count() > 1)
                                                 <button type="submit" form="remove-sk-{{ $sk->id }}"
-                                                        onclick="return confirm('Keluarkan kriteria {{ addslashes($sk->kriteria->nama) }} dari sesi ini?')"
-                                                        title="Keluarkan kriteria"
+                                                        onclick="return confirm('Hapus kriteria {{ addslashes($sk->kriteria->nama) }} dari sesi ini?')"
+                                                        title="Hapus dari sesi"
                                                         class="text-slate-400 hover:text-rose-600 p-1 rounded hover:bg-rose-50 transition cursor-pointer">
                                                     <svg class="w-4 h-4 inline" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M18 6L6 18M6 6l12 12"/></svg>
                                                 </button>
@@ -331,10 +434,10 @@
                     </div>
 
                     <div class="px-5 py-3.5 bg-slate-50/90 border-t border-slate-200 flex items-center justify-between gap-3">
-                        <span class="text-xs text-slate-500">Setelah mengubah bobot, simpan perubahan lalu hitung ulang peringkat.</span>
+                        <span class="text-xs text-slate-500">Bobot tidak disimpan statis di sini, melainkan dimasukkan setiap kali Anda akan menghitung peringkat.</span>
                         <button type="submit"
                                 class="px-4 py-2 rounded-md bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold transition cursor-pointer">
-                            Simpan Bobot Kriteria
+                            Simpan Pengaturan Kriteria
                         </button>
                     </div>
                 </form>
@@ -350,11 +453,6 @@
     </div>
 </div>
 
-<!-- Hidden direct hitung form if needed when not on matrix form -->
-<form id="form-direct-hitung" action="{{ route('sesi-keputusans.hitung', $sesiKeputusan) }}" method="POST" class="hidden">
-    @csrf
-</form>
-
 <!-- ========================================== -->
 <!-- MODAL: TAMBAH SUPPLIER KE SESI             -->
 <!-- ========================================== -->
@@ -364,7 +462,7 @@
         <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between shrink-0">
             <div>
                 <h2 class="text-base font-bold text-slate-900">Tambah Supplier ke Sesi Ini</h2>
-                <p class="text-xs text-slate-500 mt-0.5">Masukkan kandidat baru atau pilih dari data supplier yang sudah terdaftar.</p>
+                <p class="text-xs text-slate-500 mt-0.5">Masukkan kandidat baru atau pilih dari daftar supplier yang sudah terdaftar.</p>
             </div>
             <button type="button" onclick="closeModal('modal-add-supplier')" class="text-slate-400 hover:text-slate-600 p-1 cursor-pointer">
                 <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
@@ -385,7 +483,7 @@
         @endif
 
         <div class="p-5 overflow-y-auto">
-            <!-- Mode 1: Buat Supplier Baru + Nilai -->
+            <!-- Mode 1: Buat Supplier Baru -->
             <form id="subpanel-new" action="{{ route('sesi-keputusans.alternatifs.add-new', $sesiKeputusan) }}" method="POST" class="space-y-4 text-xs">
                 @csrf
                 <div class="grid grid-cols-3 gap-3">
@@ -409,16 +507,22 @@
 
                 @if ($sesiKeputusan->sesiKriterias->isNotEmpty())
                     <div>
-                        <label class="block font-semibold text-slate-700 mb-2">Skor Awal Kriteria</label>
+                        <label class="block font-semibold text-slate-700 mb-2">Nilai Awal Kriteria</label>
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                             @foreach ($sesiKeputusan->sesiKriterias as $sk)
+                                @php $isQual = ($sk->jenis_input ?? 'kuantitatif') === 'kualitatif'; @endphp
                                 <div class="rounded-md border border-slate-200 p-2.5 bg-slate-50/70 flex items-center justify-between gap-2">
                                     <div class="min-w-0">
                                         <div class="font-semibold text-slate-800 truncate">{{ $sk->kriteria->nama }}</div>
-                                        <div class="text-[10.5px] text-slate-500">{{ $sk->kriteria->kode }} &middot; {{ $sk->tipe === 'cost' ? 'Biaya' : 'Keuntungan' }}</div>
+                                        <div class="text-[10.5px] text-slate-500">{{ $sk->kriteria->kode }} &middot; {{ $isQual ? 'Kualitatif' : 'Angka' }}</div>
                                     </div>
-                                    <input type="number" step="0.01" min="0.01" name="nilai[{{ $sk->id }}]" value="2" required
-                                           class="w-16 text-center rounded-md border border-slate-300 bg-white px-2 py-1 text-xs font-semibold tabular-nums focus:border-teal-700 focus:outline-none shrink-0">
+                                    @if ($isQual)
+                                        <input type="text" list="dl-sk-{{ $sk->id }}" name="nilai_teks[{{ $sk->id }}]" placeholder="Kategori..."
+                                               class="w-24 text-center rounded-md border border-slate-300 bg-white px-2 py-1 text-xs font-medium focus:border-teal-700 focus:outline-none shrink-0">
+                                    @else
+                                        <input type="number" step="any" min="0.01" name="nilai[{{ $sk->id }}]" value="1"
+                                               class="w-20 text-right rounded-md border border-slate-300 bg-white px-2 py-1 text-xs font-semibold tabular-nums focus:border-teal-700 focus:outline-none shrink-0">
+                                    @endif
                                 </div>
                             @endforeach
                         </div>
@@ -452,16 +556,22 @@
 
                     @if ($sesiKeputusan->sesiKriterias->isNotEmpty())
                         <div>
-                            <label class="block font-semibold text-slate-700 mb-2">Skor Kriteria</label>
+                            <label class="block font-semibold text-slate-700 mb-2">Nilai Awal Kriteria</label>
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                                 @foreach ($sesiKeputusan->sesiKriterias as $sk)
+                                    @php $isQual = ($sk->jenis_input ?? 'kuantitatif') === 'kualitatif'; @endphp
                                     <div class="rounded-md border border-slate-200 p-2.5 bg-slate-50/70 flex items-center justify-between gap-2">
                                         <div class="min-w-0">
                                             <div class="font-semibold text-slate-800 truncate">{{ $sk->kriteria->nama }}</div>
-                                            <div class="text-[10.5px] text-slate-500">{{ $sk->kriteria->kode }} &middot; {{ $sk->tipe === 'cost' ? 'Biaya' : 'Keuntungan' }}</div>
+                                            <div class="text-[10.5px] text-slate-500">{{ $sk->kriteria->kode }} &middot; {{ $isQual ? 'Kualitatif' : 'Angka' }}</div>
                                         </div>
-                                        <input type="number" step="0.01" min="0.01" name="nilai[{{ $sk->id }}]" value="2" required
-                                               class="w-16 text-center rounded-md border border-slate-300 bg-white px-2 py-1 text-xs font-semibold tabular-nums focus:border-teal-700 focus:outline-none shrink-0">
+                                        @if ($isQual)
+                                            <input type="text" list="dl-sk-{{ $sk->id }}" name="nilai_teks[{{ $sk->id }}]" placeholder="Kategori..."
+                                                   class="w-24 text-center rounded-md border border-slate-300 bg-white px-2 py-1 text-xs font-medium focus:border-teal-700 focus:outline-none shrink-0">
+                                        @else
+                                            <input type="number" step="any" min="0.01" name="nilai[{{ $sk->id }}]" value="1"
+                                                   class="w-20 text-right rounded-md border border-slate-300 bg-white px-2 py-1 text-xs font-semibold tabular-nums focus:border-teal-700 focus:outline-none shrink-0">
+                                        @endif
                                     </div>
                                 @endforeach
                             </div>
@@ -533,17 +643,25 @@
 
 @push('scripts')
 <script>
+    const KRITERIA_META = @json($kriteriaMeta);
+
+    function escapeHtml(str) {
+        return String(str)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
     function switchWorkspaceTab(tab) {
         const isMatriks = tab === 'matriks';
         document.getElementById('panel-matriks').classList.toggle('hidden', !isMatriks);
-        document.getElementById('panel-bobot').classList.toggle('hidden', isMatriks);
+        document.getElementById('panel-kriteria').classList.toggle('hidden', isMatriks);
 
-        const btnMatriks = document.getElementById('tab-btn-matriks');
-        const btnBobot = document.getElementById('tab-btn-bobot');
-
-        btnMatriks.className = 'py-3 border-b-2 font-semibold text-[13.5px] transition cursor-pointer flex items-center gap-2 ' +
+        document.getElementById('tab-btn-matriks').className = 'py-3 border-b-2 font-semibold text-[13.5px] transition cursor-pointer flex items-center gap-2 ' +
             (isMatriks ? 'border-teal-700 text-teal-800' : 'border-transparent text-slate-500 hover:text-slate-800');
-        btnBobot.className = 'py-3 border-b-2 font-semibold text-[13.5px] transition cursor-pointer flex items-center gap-2 ' +
+        document.getElementById('tab-btn-kriteria').className = 'py-3 border-b-2 font-semibold text-[13.5px] transition cursor-pointer flex items-center gap-2 ' +
             (!isMatriks ? 'border-teal-700 text-teal-800' : 'border-transparent text-slate-500 hover:text-slate-800');
     }
 
@@ -552,10 +670,8 @@
         const pNew = document.getElementById('subpanel-new');
         const pEx = document.getElementById('subpanel-existing');
         if (!pNew || !pEx) return;
-
         pNew.classList.toggle('hidden', !isNew);
         pEx.classList.toggle('hidden', isNew);
-
         document.getElementById('subtab-btn-new').className = 'pb-2.5 border-b-2 cursor-pointer ' +
             (isNew ? 'border-teal-700 text-teal-800' : 'border-transparent text-slate-500 hover:text-slate-800');
         document.getElementById('subtab-btn-existing').className = 'pb-2.5 border-b-2 cursor-pointer ' +
@@ -575,41 +691,224 @@
         if (emptyMsg) emptyMsg.classList.toggle('hidden', visibleCount > 0);
     }
 
+    function onToggleKriteria(skId, checked) {
+        document.querySelectorAll('.krit-col-' + skId).forEach(cell => {
+            cell.classList.toggle('opacity-45', !checked);
+            cell.classList.toggle('bg-slate-100/40', !checked && cell.tagName === 'TD');
+            cell.classList.toggle('bg-slate-100/60', !checked && cell.tagName === 'TH');
+        });
+        updateSelectionCounter();
+    }
+
+    function onToggleSupplier(checkbox) {
+        const row = checkbox.closest('tr');
+        if (row) {
+            row.classList.toggle('opacity-45', !checkbox.checked);
+            row.classList.toggle('bg-slate-50/50', !checkbox.checked);
+        }
+        const allBoxes = Array.from(document.querySelectorAll('.chk-alt-row'));
+        const master = document.getElementById('chk-all-suppliers');
+        if (master) master.checked = allBoxes.length > 0 && allBoxes.every(b => b.checked);
+        updateSelectionCounter();
+    }
+
+    function toggleAllSuppliers(checked) {
+        document.querySelectorAll('.chk-alt-row').forEach(b => {
+            b.checked = checked;
+            const row = b.closest('tr');
+            if (row) {
+                row.classList.toggle('opacity-45', !checked);
+                row.classList.toggle('bg-slate-50/50', !checked);
+            }
+        });
+        updateSelectionCounter();
+    }
+
+    function updateSelectionCounter() {
+        const el = document.getElementById('selection-counter');
+        if (!el) return;
+        const totalK = document.querySelectorAll('.chk-krit-col').length;
+        const activeK = document.querySelectorAll('.chk-krit-col:checked').length;
+        const totalA = document.querySelectorAll('.chk-alt-row').length;
+        const activeA = document.querySelectorAll('.chk-alt-row:checked').length;
+        el.textContent = activeK + ' dari ' + totalK + ' kriteria dipilih · ' + activeA + ' dari ' + totalA + ' supplier diikutkan';
+    }
+
     function markMatriksDirty() {
         const hint = document.getElementById('matriks-status-hint');
         if (hint) {
-            hint.innerHTML = '<span class="inline-flex items-center gap-1.5 text-amber-700 font-medium"><span class="w-2 h-2 rounded-full bg-amber-500"></span>Terdapat perubahan nilai yang belum disimpan. Klik <strong>Simpan &amp; Hitung Peringkat</strong> untuk memperbarui hasil.</span>';
+            hint.innerHTML = '<span class="text-amber-700 font-medium">Ada perubahan skor yang belum disimpan. Klik <strong>Simpan Draf Skor</strong> atau lanjut <strong>Isi Bobot &amp; Hitung Peringkat</strong>.</span>';
         }
     }
 
-    function submitSaveAndCalculate() {
-        const formMatriks = document.getElementById('form-matriks');
-        const panelMatriks = document.getElementById('panel-matriks');
-        if (formMatriks && panelMatriks && !panelMatriks.classList.contains('hidden')) {
-            document.getElementById('matriks-after-save').value = 'hitung';
-            formMatriks.requestSubmit();
-        } else {
-            document.getElementById('form-direct-hitung').submit();
+    function openHitungConfigModal() {
+        // Ensure we are looking at matrix panel
+        switchWorkspaceTab('matriks');
+
+        const selectedKritIds = Array.from(document.querySelectorAll('.chk-krit-col:checked')).map(cb => parseInt(cb.value, 10));
+        const selectedAltIds = Array.from(document.querySelectorAll('.chk-alt-row:checked')).map(cb => parseInt(cb.value, 10));
+
+        if (selectedKritIds.length === 0) {
+            alert('Pilih (centang) minimal 1 kriteria pada judul kolom tabel terlebih dahulu.');
+            return;
         }
+        if (selectedAltIds.length === 0) {
+            alert('Pilih (centang) minimal 1 supplier pada tabel terlebih dahulu.');
+            return;
+        }
+
+        // Validate that every active cell (selected supplier x selected criterion) is filled
+        for (const saId of selectedAltIds) {
+            const row = document.querySelector('.supplier-row[data-sa-id="' + saId + '"]');
+            const supName = row ? row.dataset.supplierName : ('#' + saId);
+
+            for (const skId of selectedKritIds) {
+                const input = document.querySelector('.matrix-input[data-cell-sa="' + saId + '"][data-cell-sk="' + skId + '"]');
+                if (!input) continue;
+                const val = input.value.trim();
+                const meta = KRITERIA_META[skId];
+                if (!val || (meta.jenis_input === 'kuantitatif' && (isNaN(parseFloat(val)) || parseFloat(val) <= 0))) {
+                    input.focus();
+                    input.classList.add('border-rose-500', 'ring-2', 'ring-rose-500/20');
+                    setTimeout(() => input.classList.remove('border-rose-500', 'ring-2', 'ring-rose-500/20'), 2500);
+                    alert('Mohon lengkapi nilai kriteria "' + meta.nama + '" untuk supplier "' + supName + '" terlebih dahulu.');
+                    return;
+                }
+            }
+        }
+
+        document.getElementById('modal-hitung-subtitle').textContent =
+            'Menghitung ' + selectedAltIds.length + ' supplier menggunakan ' + selectedKritIds.length + ' kriteria yang dipilih.';
+
+        // 1. Build Bobot Inputs (1..10) for selected criteria
+        const bobotList = document.getElementById('modal-bobot-list');
+        bobotList.innerHTML = '';
+
+        selectedKritIds.forEach(skId => {
+            const meta = KRITERIA_META[skId];
+            if (!meta) return;
+            const initialBobot = Math.min(10, Math.max(1, meta.bobot_terakhir || 5));
+            const sifatBadge = meta.tipe === 'cost'
+                ? '<span class="px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 text-[10.5px] font-semibold">Biaya (Cost)</span>'
+                : '<span class="px-1.5 py-0.5 rounded bg-teal-50 text-teal-800 text-[10.5px] font-semibold">Keuntungan (Benefit)</span>';
+
+            const item = document.createElement('div');
+            item.className = 'modal-bobot-row px-4 py-3 bg-white flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3';
+            item.innerHTML = `
+                <div class="min-w-0">
+                    <div class="flex items-center gap-2">
+                        <span class="font-semibold text-slate-900 text-[13px]">${escapeHtml(meta.kode)} &ndash; ${escapeHtml(meta.nama)}</span>
+                        ${sifatBadge}
+                    </div>
+                </div>
+                <div class="flex items-center gap-3 shrink-0">
+                    <div class="w-24 hidden sm:block bg-slate-100 rounded-full h-1.5 overflow-hidden">
+                        <div class="modal-bobot-bar bg-teal-700 h-1.5 rounded-full transition-all" style="width: 0%"></div>
+                    </div>
+                    <span class="modal-bobot-pct w-12 text-right text-slate-500 font-semibold tabular-nums">0%</span>
+                    <input type="number" step="0.5" min="1" max="10" required
+                           name="bobot_hitung[${skId}]"
+                           value="${initialBobot}"
+                           oninput="recalcModalBobot()"
+                           class="modal-bobot-input w-20 text-center rounded-md border border-slate-300 bg-white px-2 py-1.5 text-xs font-bold text-slate-900 tabular-nums focus:border-teal-700 focus:outline-none">
+                </div>
+            `;
+            bobotList.appendChild(item);
+        });
+
+        recalcModalBobot();
+
+        // 2. Build Dynamic Qualitative Conversion Section for active qualitative criteria
+        const qualSection = document.getElementById('modal-qual-section');
+        const qualList = document.getElementById('modal-qual-list');
+        qualList.innerHTML = '';
+
+        let hasQualitative = false;
+        selectedKritIds.forEach(skId => {
+            const meta = KRITERIA_META[skId];
+            if (!meta || meta.jenis_input !== 'kualitatif') return;
+
+            // Gather unique qualitative labels currently entered across active suppliers
+            const labelMap = new Map(); // lower -> display label
+            selectedAltIds.forEach(saId => {
+                const inp = document.querySelector('.matrix-input[data-cell-sa="' + saId + '"][data-cell-sk="' + skId + '"]');
+                if (!inp) return;
+                const raw = inp.value.trim();
+                if (raw) {
+                    const lower = raw.toLowerCase();
+                    if (!labelMap.has(lower)) labelMap.set(lower, raw);
+                }
+            });
+
+            if (labelMap.size === 0) return;
+            hasQualitative = true;
+
+            const card = document.createElement('div');
+            card.className = 'border border-slate-200 rounded-lg overflow-hidden bg-slate-50/50';
+
+            const hintText = meta.tipe === 'cost'
+                ? 'Sifat Biaya: beri angka lebih kecil untuk kondisi yang lebih murah/menguntungkan.'
+                : 'Sifat Keuntungan: beri angka lebih besar untuk kondisi yang lebih bagus.';
+
+            let rowsHtml = '';
+            let idx = 0;
+            labelMap.forEach((displayLabel, lowerKey) => {
+                const savedVal = (meta.opsi_map && meta.opsi_map[lowerKey] !== undefined)
+                    ? meta.opsi_map[lowerKey]
+                    : '';
+                rowsHtml += `
+                    <div class="flex items-center justify-between gap-3 px-3.5 py-2 bg-white">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <span class="px-2 py-0.5 rounded bg-sky-50 border border-sky-200/80 text-sky-900 font-semibold truncate">${escapeHtml(displayLabel)}</span>
+                            <input type="hidden" name="konversi_kualitatif[${skId}][${idx}][label]" value="${escapeHtml(displayLabel)}">
+                        </div>
+                        <div class="flex items-center gap-2 shrink-0">
+                            <span class="text-slate-400">Nilai angka =</span>
+                            <input type="number" step="0.01" min="0.01" required
+                                   name="konversi_kualitatif[${skId}][${idx}][nilai]"
+                                   value="${savedVal}"
+                                   placeholder="Misal: 3"
+                                   class="w-24 text-center rounded-md border border-slate-300 bg-white px-2 py-1 text-xs font-semibold text-slate-900 tabular-nums focus:border-teal-700 focus:outline-none">
+                        </div>
+                    </div>
+                `;
+                idx++;
+            });
+
+            card.innerHTML = `
+                <div class="px-3.5 py-2.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-1">
+                    <span class="font-semibold text-slate-900">${escapeHtml(meta.kode)} &ndash; ${escapeHtml(meta.nama)}</span>
+                    <span class="text-[11px] text-slate-500">${hintText}</span>
+                </div>
+                <div class="divide-y divide-slate-100">${rowsHtml}</div>
+            `;
+            qualList.appendChild(card);
+        });
+
+        qualSection.classList.toggle('hidden', !hasQualitative);
+        openModal('modal-hitung-config');
     }
 
-    function recalcBobotPreview() {
-        const rows = document.querySelectorAll('.bobot-row');
+    function recalcModalBobot() {
+        const rows = document.querySelectorAll('.modal-bobot-row');
         let sum = 0;
         rows.forEach(r => {
-            const val = parseFloat(r.querySelector('.bobot-input')?.value || '0');
+            const val = parseFloat(r.querySelector('.modal-bobot-input')?.value || '0');
             if (!isNaN(val) && val > 0) sum += val;
         });
         const denom = Math.max(0.0001, sum);
         rows.forEach(r => {
-            const val = Math.max(0, parseFloat(r.querySelector('.bobot-input')?.value || '0') || 0);
+            const inp = r.querySelector('.modal-bobot-input');
+            const val = Math.max(0, parseFloat(inp?.value || '0') || 0);
             const pct = (val / denom) * 100;
-            const bar = r.querySelector('.bobot-bar');
-            const label = r.querySelector('.bobot-pct');
+            const bar = r.querySelector('.modal-bobot-bar');
+            const lbl = r.querySelector('.modal-bobot-pct');
             if (bar) bar.style.width = pct.toFixed(1) + '%';
-            if (label) label.textContent = pct.toFixed(1) + '%';
+            if (lbl) lbl.textContent = pct.toFixed(1) + '%';
         });
     }
+
+    document.addEventListener('DOMContentLoaded', updateSelectionCounter);
 </script>
 @endpush
 @endsection

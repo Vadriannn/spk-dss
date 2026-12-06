@@ -11,6 +11,7 @@ class Penilaian extends Model
 
     protected $fillable = [
         'nilai',
+        'nilai_teks',
         'sesi_kriterias_id',
         'sesi_alternatif_id',
     ];
@@ -32,4 +33,3 @@ class Penilaian extends Model
         return $this->belongsTo(SesiAlternatif::class, 'sesi_alternatif_id');
     }
 }
-

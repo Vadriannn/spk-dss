@@ -14,6 +14,8 @@ class Kriteria extends Model
         'nama',
         'deskripsi',
         'enum',
+        'jenis_input',
+        'satuan',
         'bobot_default',
     ];
 
@@ -29,4 +31,3 @@ class Kriteria extends Model
         return $this->hasMany(SesiKriteria::class, 'kriterias_id');
     }
 }
-
