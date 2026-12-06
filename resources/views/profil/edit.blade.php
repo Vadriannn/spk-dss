@@ -3,12 +3,13 @@
 @section('title', 'Pengaturan Akun — Faency.id')
 
 @section('content')
-<div class="max-w-2xl space-y-6">
+<div class="w-full space-y-6">
     <div>
         <h1 class="text-xl font-bold text-slate-900 tracking-tight">Pengaturan Akun</h1>
         <p class="text-sm text-slate-500 mt-0.5">Informasi profil pengguna dan pembaruan kata sandi.</p>
     </div>
 
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
     <!-- Profil -->
     <div class="bg-white border border-slate-200 rounded-lg overflow-hidden">
         <div class="px-5 py-4 border-b border-slate-200/80">
@@ -74,6 +75,7 @@
                 </button>
             </div>
         </form>
+    </div>
     </div>
 </div>
 @endsection

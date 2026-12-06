@@ -215,7 +215,7 @@
             <a href="{{ route('profil.edit') }}" class="text-xs font-medium text-slate-600 hover:text-slate-900">{{ $userName }}</a>
         </header>
 
-        <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 print-full">
+        <main class="flex-1 w-full px-4 sm:px-6 lg:px-8 py-6 sm:py-8 print-full">
             @if (session('success'))
                 <div id="flash-success" class="no-print mb-6 rounded-lg border border-teal-200 border-l-4 border-l-teal-600 bg-teal-50/50 px-4 py-3 text-sm text-slate-800 shadow-xs flex items-center justify-between gap-3">
                     <div class="flex items-center gap-2.5">
