@@ -27,8 +27,8 @@ class SesiKeputusanController extends Controller
             ->latest('id')
             ->get();
 
-        $kriterias = Kriteria::orderBy('id')->get();
-        $alternatifs = Alternatif::orderBy('id')->get();
+        $kriterias = Kriteria::master()->orderBy('id')->get();
+        $alternatifs = Alternatif::master()->orderBy('id')->get();
 
         return view('sesi_keputusans.index', compact('sesis', 'kriterias', 'alternatifs'));
     }
@@ -68,7 +68,7 @@ class SesiKeputusanController extends Controller
 
             $kriterias = ! empty($data['kriteria_ids'])
                 ? Kriteria::whereIn('id', $data['kriteria_ids'])->orderBy('id')->get()
-                : Kriteria::orderBy('id')->get();
+                : Kriteria::master()->orderBy('id')->get();
 
             $sourceSkByKriteriaId = $sourceSesi
                 ? $sourceSesi->sesiKriterias->keyBy('kriterias_id')
@@ -92,7 +92,7 @@ class SesiKeputusanController extends Controller
 
             $alternatifs = ! empty($data['alternatif_ids'])
                 ? Alternatif::whereIn('id', $data['alternatif_ids'])->orderBy('id')->get()
-                : Alternatif::orderBy('id')->get();
+                : Alternatif::master()->orderBy('id')->get();
 
             // Index source penilaians by [alternatifs_id][kriterias_id]
             $sourcePenilaianMap = [];
@@ -108,6 +108,8 @@ class SesiKeputusanController extends Controller
                 }
             }
 
+            $now = now();
+            $penilaianRows = [];
             foreach ($alternatifs as $alternatif) {
                 $sa = SesiAlternatif::create([
                     'sesi_keputusans_id' => $sesi->id,
@@ -118,29 +120,19 @@ class SesiKeputusanController extends Controller
                 foreach ($sesiKriteriasByKriteriaId as $kritId => $sk) {
                     $srcP = $sourcePenilaianMap[$alternatif->id][$kritId] ?? null;
 
-                    if ($srcP) {
-                        Penilaian::create([
-                            'nilai' => $srcP->nilai,
-                            'nilai_teks' => $srcP->nilai_teks,
-                            'sesi_kriterias_id' => $sk->id,
-                            'sesi_alternatif_id' => $sa->id,
-                        ]);
-                    } elseif ($sk->jenis_input === 'kuantitatif') {
-                        Penilaian::create([
-                            'nilai' => 1,
-                            'nilai_teks' => null,
-                            'sesi_kriterias_id' => $sk->id,
-                            'sesi_alternatif_id' => $sa->id,
-                        ]);
-                    } else {
-                        Penilaian::create([
-                            'nilai' => null,
-                            'nilai_teks' => null,
-                            'sesi_kriterias_id' => $sk->id,
-                            'sesi_alternatif_id' => $sa->id,
-                        ]);
-                    }
+                    $penilaianRows[] = [
+                        'nilai' => $srcP?->nilai,
+                        'nilai_teks' => $srcP?->nilai_teks,
+                        'sesi_kriterias_id' => $sk->id,
+                        'sesi_alternatif_id' => $sa->id,
+                        'created_at' => $now,
+                        'updated_at' => $now,
+                    ];
                 }
+            }
+
+            if ($penilaianRows !== []) {
+                Penilaian::insert($penilaianRows);
             }
 
             return $sesi;
@@ -166,12 +158,17 @@ class SesiKeputusanController extends Controller
             ->keyBy(fn (Penilaian $p): string => "{$p->sesi_alternatif_id}_{$p->sesi_kriterias_id}");
 
         $existingKriteriaIds = $sesiKeputusan->sesiKriterias->pluck('kriterias_id');
-        $availableKriterias = Kriteria::whereNotIn('id', $existingKriteriaIds)->orderBy('id')->get();
+        $availableKriterias = Kriteria::master()->whereNotIn('id', $existingKriteriaIds)->orderBy('id')->get();
 
         $existingAlternatifIds = $sesiKeputusan->sesiAlternatifs->pluck('alternatifs_id');
-        $availableAlternatifs = Alternatif::whereNotIn('id', $existingAlternatifIds)->orderBy('id')->get();
+        $availableAlternatifs = Alternatif::master()->whereNotIn('id', $existingAlternatifIds)->orderBy('id')->get();
 
-        $suggestedCode = 'A' . (Alternatif::count() + 1);
+        $nextAltNum = Alternatif::count() + 1;
+        while (Alternatif::where('kode', 'A' . $nextAltNum)->exists()) {
+            $nextAltNum++;
+        }
+        $suggestedCode = 'A' . $nextAltNum;
+        $suggestedKriteriaCode = Kriteria::generateNextCode('C');
 
         $latestRiwayat = $sesiKeputusan->riwayatPerhitungans->first();
         if ($latestRiwayat) {
@@ -186,6 +183,7 @@ class SesiKeputusanController extends Controller
             'availableKriterias',
             'availableAlternatifs',
             'suggestedCode',
+            'suggestedKriteriaCode',
             'latestRiwayat'
         ));
     }
@@ -202,6 +200,18 @@ class SesiKeputusanController extends Controller
 
         return redirect()->route('sesi-keputusans.show', $sesiKeputusan)
             ->with('success', 'Informasi sesi penilaian berhasil diperbarui.');
+    }
+
+    public function toggleStatus(SesiKeputusan $sesiKeputusan): RedirectResponse
+    {
+        $newStatus = $sesiKeputusan->status === 'selesai' ? 'aktif' : 'selesai';
+        $sesiKeputusan->update(['status' => $newStatus]);
+
+        $msg = $newStatus === 'selesai'
+            ? 'Sesi penilaian ditandai sebagai Selesai (Keputusan Ditetapkan).'
+            : 'Sesi penilaian dibuka kembali (Aktif) untuk simulasi evaluasi.';
+
+        return redirect()->back()->with('success', $msg);
     }
 
     public function updateKriterias(Request $request, SesiKeputusan $sesiKeputusan): RedirectResponse
@@ -222,17 +232,34 @@ class SesiKeputusanController extends Controller
                 continue;
             }
 
+            $oldJenis = $sk->jenis_input;
+            $newJenis = $row['jenis_input'];
+
             $updates = [
                 'tipe' => $row['tipe'],
-                'jenis_input' => $row['jenis_input'],
+                'jenis_input' => $newJenis,
             ];
             if (isset($row['bobot'])) {
                 $updates['bobot'] = (float) $row['bobot'];
             }
             $sk->update($updates);
+
+            // Preserve already-typed numbers when switching kualitatif -> kuantitatif (or vice versa)
+            if ($oldJenis !== $newJenis && $newJenis === 'kuantitatif') {
+                foreach ($sk->penilaians as $p) {
+                    if ($p->nilai_teks !== null && is_numeric(trim($p->nilai_teks)) && (float) $p->nilai_teks > 0) {
+                        $p->update([
+                            'nilai' => (float) $p->nilai_teks,
+                            'nilai_teks' => null,
+                        ]);
+                    }
+                }
+            }
         }
 
-        return redirect()->route('sesi-keputusans.show', ['sesiKeputusan' => $sesiKeputusan, 'tab' => 'kriteria'])
+        $targetTab = $request->input('after_save') === 'matriks' ? 'matriks' : 'kriteria';
+
+        return redirect()->route('sesi-keputusans.show', ['sesiKeputusan' => $sesiKeputusan, 'tab' => $targetTab])
             ->with('success', 'Pengaturan kriteria pada sesi ini berhasil diperbarui.');
     }
 
@@ -261,17 +288,20 @@ class SesiKeputusanController extends Controller
                 'kriterias_id' => $kriteria->id,
             ]);
 
+            $now = now();
+            $rows = [];
             foreach ($sesiKeputusan->sesiAlternatifs as $sa) {
-                Penilaian::firstOrCreate(
-                    [
-                        'sesi_kriterias_id' => $sk->id,
-                        'sesi_alternatif_id' => $sa->id,
-                    ],
-                    [
-                        'nilai' => $jenisInput === 'kuantitatif' ? 1 : null,
-                        'nilai_teks' => null,
-                    ]
-                );
+                $rows[] = [
+                    'sesi_kriterias_id' => $sk->id,
+                    'sesi_alternatif_id' => $sa->id,
+                    'nilai' => null,
+                    'nilai_teks' => null,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ];
+            }
+            if ($rows !== []) {
+                Penilaian::insertOrIgnore($rows);
             }
         }
 
@@ -279,10 +309,85 @@ class SesiKeputusanController extends Controller
             ->with('success', 'Kriteria ' . $kriteria->kode . ' berhasil ditambahkan ke sesi.');
     }
 
+    public function addNewKriteria(Request $request, SesiKeputusan $sesiKeputusan): RedirectResponse
+    {
+        $simpanKeMaster = $request->boolean('simpan_ke_master');
+
+        $rules = [
+            'kode' => $simpanKeMaster
+                ? ['nullable', 'string', 'max:45']
+                : ['required', 'string', 'max:45', 'unique:kriterias,kode'],
+            'nama' => ['required', 'string', 'max:100'],
+            'deskripsi' => ['nullable', 'string'],
+            'enum' => ['required', Rule::in(['benefit', 'cost'])],
+            'jenis_input' => ['required', Rule::in(['kuantitatif', 'kualitatif'])],
+            'satuan' => ['nullable', 'string', 'max:30'],
+            'simpan_ke_master' => ['nullable', 'boolean'],
+        ];
+
+        $data = $request->validate($rules);
+
+        $jenisInput = $data['jenis_input'];
+        $kode = $simpanKeMaster
+            ? Kriteria::generateNextCode('C')
+            : trim((string) $data['kode']);
+
+        DB::transaction(function () use ($data, $sesiKeputusan, $jenisInput, $simpanKeMaster, $kode): void {
+            $kriteria = Kriteria::create([
+                'kode' => $kode,
+                'nama' => $data['nama'],
+                'deskripsi' => $data['deskripsi'] ?? null,
+                'enum' => $data['enum'],
+                'jenis_input' => $jenisInput,
+                'satuan' => $jenisInput === 'kuantitatif' ? ($data['satuan'] ?? null) : null,
+                'bobot_default' => null,
+                'is_master' => $simpanKeMaster,
+            ]);
+
+            $sk = SesiKriteria::create([
+                'bobot' => 5,
+                'tipe' => $data['enum'],
+                'digunakan' => true,
+                'jenis_input' => $jenisInput,
+                'opsi_kualitatif' => null,
+                'sesi_keputusans_id' => $sesiKeputusan->id,
+                'kriterias_id' => $kriteria->id,
+            ]);
+
+            $now = now();
+            $rows = [];
+            foreach ($sesiKeputusan->sesiAlternatifs as $sa) {
+                $rows[] = [
+                    'sesi_kriterias_id' => $sk->id,
+                    'sesi_alternatif_id' => $sa->id,
+                    'nilai' => null,
+                    'nilai_teks' => null,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ];
+            }
+            if ($rows !== []) {
+                Penilaian::insertOrIgnore($rows);
+            }
+        });
+
+        $tujuan = $simpanKeMaster
+            ? 'dan disimpan ke Daftar Kriteria (Master).'
+            : '(khusus untuk sesi ini saja).';
+
+        return redirect()->route('sesi-keputusans.show', ['sesiKeputusan' => $sesiKeputusan, 'tab' => 'kriteria'])
+            ->with('success', 'Kriteria baru ' . $kode . ' – ' . $data['nama'] . ' berhasil ditambahkan ke sesi ' . $tujuan);
+    }
+
     public function removeKriteria(SesiKeputusan $sesiKeputusan, SesiKriteria $sesiKriteria): RedirectResponse
     {
         if ($sesiKriteria->sesi_keputusans_id === $sesiKeputusan->id) {
+            $kriteria = $sesiKriteria->kriteria;
             $sesiKriteria->delete();
+
+            if ($kriteria && ! $kriteria->is_master && ! $kriteria->sesiKriterias()->exists()) {
+                $kriteria->delete();
+            }
         }
 
         return redirect()->route('sesi-keputusans.show', ['sesiKeputusan' => $sesiKeputusan, 'tab' => 'kriteria'])
@@ -321,13 +426,17 @@ class SesiKeputusanController extends Controller
             'deskripsi' => ['nullable', 'string'],
             'nilai' => ['nullable', 'array'],
             'nilai_teks' => ['nullable', 'array'],
+            'simpan_ke_master' => ['nullable', 'boolean'],
         ]);
 
-        DB::transaction(function () use ($data, $sesiKeputusan): void {
+        $simpanKeMaster = (bool) ($data['simpan_ke_master'] ?? false);
+
+        DB::transaction(function () use ($data, $sesiKeputusan, $simpanKeMaster): void {
             $alternatif = Alternatif::create([
                 'kode' => $data['kode'],
                 'nama' => $data['nama'],
                 'deskripsi' => $data['deskripsi'] ?? null,
+                'is_master' => $simpanKeMaster,
             ]);
 
             $sa = SesiAlternatif::create([
@@ -339,12 +448,19 @@ class SesiKeputusanController extends Controller
             $this->saveSingleSupplierScores($sesiKeputusan, $sa, $data['nilai'] ?? [], $data['nilai_teks'] ?? []);
         });
 
+        $tujuan = $simpanKeMaster
+            ? 'dan disimpan ke Daftar Supplier (Master).'
+            : '(khusus untuk sesi ini saja).';
+
         return redirect()->route('sesi-keputusans.show', $sesiKeputusan)
-            ->with('success', 'Supplier baru ' . $data['nama'] . ' (' . $data['kode'] . ') berhasil ditambahkan.');
+            ->with('success', 'Supplier baru ' . $data['nama'] . ' (' . $data['kode'] . ') berhasil ditambahkan ke sesi ' . $tujuan);
     }
 
     private function saveSingleSupplierScores(SesiKeputusan $sesi, SesiAlternatif $sa, array $nilaiNum, array $nilaiTeks): void
     {
+        $now = now();
+        $rows = [];
+
         foreach ($sesi->sesiKriterias as $sk) {
             if ($sk->jenis_input === 'kualitatif') {
                 $teks = isset($nilaiTeks[$sk->id]) ? trim((string) $nilaiTeks[$sk->id]) : '';
@@ -353,36 +469,45 @@ class SesiKeputusanController extends Controller
                     ? $opsiMap[mb_strtolower($teks)]
                     : (isset($nilaiNum[$sk->id]) && is_numeric($nilaiNum[$sk->id]) ? (float) $nilaiNum[$sk->id] : null);
 
-                Penilaian::updateOrCreate(
-                    [
-                        'sesi_kriterias_id' => $sk->id,
-                        'sesi_alternatif_id' => $sa->id,
-                    ],
-                    [
-                        'nilai_teks' => $teks !== '' ? $teks : null,
-                        'nilai' => $mappedVal,
-                    ]
-                );
+                $rows[] = [
+                    'sesi_kriterias_id' => $sk->id,
+                    'sesi_alternatif_id' => $sa->id,
+                    'nilai_teks' => $teks !== '' ? $teks : null,
+                    'nilai' => $mappedVal,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ];
             } else {
-                $val = isset($nilaiNum[$sk->id]) && is_numeric($nilaiNum[$sk->id]) ? (float) $nilaiNum[$sk->id] : 1.0;
-                Penilaian::updateOrCreate(
-                    [
-                        'sesi_kriterias_id' => $sk->id,
-                        'sesi_alternatif_id' => $sa->id,
-                    ],
-                    [
-                        'nilai' => max(0.0001, $val),
-                        'nilai_teks' => null,
-                    ]
-                );
+                $raw = $nilaiNum[$sk->id] ?? null;
+                $val = ($raw !== null && $raw !== '' && is_numeric($raw) && (float) $raw > 0)
+                    ? (float) $raw
+                    : null;
+
+                $rows[] = [
+                    'sesi_kriterias_id' => $sk->id,
+                    'sesi_alternatif_id' => $sa->id,
+                    'nilai' => $val,
+                    'nilai_teks' => null,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ];
             }
+        }
+
+        if ($rows !== []) {
+            Penilaian::upsert($rows, ['sesi_kriterias_id', 'sesi_alternatif_id'], ['nilai', 'nilai_teks', 'updated_at']);
         }
     }
 
     public function removeAlternatif(SesiKeputusan $sesiKeputusan, SesiAlternatif $sesiAlternatif): RedirectResponse
     {
         if ($sesiAlternatif->sesi_keputusans_id === $sesiKeputusan->id) {
+            $alternatif = $sesiAlternatif->alternatif;
             $sesiAlternatif->delete();
+
+            if ($alternatif && ! $alternatif->is_master && ! $alternatif->sesiAlternatifs()->exists()) {
+                $alternatif->delete();
+            }
         }
 
         return redirect()->route('sesi-keputusans.show', $sesiKeputusan)
@@ -405,14 +530,15 @@ class SesiKeputusanController extends Controller
 
         if ($isCalculating) {
             $rules['selected_kriterias'] = ['required', 'array', 'min:1'];
-            $rules['selected_alternatifs'] = ['required', 'array', 'min:1'];
+            $rules['selected_alternatifs'] = ['required', 'array', 'min:2'];
             $rules['bobot_hitung'] = ['required', 'array'];
             $rules['bobot_hitung.*'] = ['required', 'numeric', 'min:1', 'max:10'];
         }
 
         $data = $request->validate($rules, [
             'selected_kriterias.required' => 'Pilih minimal 1 kriteria penilaian yang akan diikutkan dalam perhitungan.',
-            'selected_alternatifs.required' => 'Pilih minimal 1 supplier yang akan dibandingkan.',
+            'selected_alternatifs.required' => 'Pilih minimal 2 supplier untuk dibandingkan dalam perhitungan TOPSIS.',
+            'selected_alternatifs.min' => 'Pilih minimal 2 supplier untuk dibandingkan dalam perhitungan TOPSIS.',
             'bobot_hitung.*.min' => 'Bobot kriteria minimal bernilai 1.',
             'bobot_hitung.*.max' => 'Bobot kriteria maksimal bernilai 10.',
         ]);
@@ -429,7 +555,7 @@ class SesiKeputusanController extends Controller
             : $sesiAlternatifs->where('digunakan', true)->keys()->map(fn ($id) => (int) $id)->all();
 
         try {
-            DB::transaction(function () use ($data, $sesiKriterias, $sesiAlternatifs, $selectedKritIds, $selectedAltIds): void {
+            DB::transaction(function () use ($data, $sesiKeputusan, $sesiKriterias, $sesiAlternatifs, $selectedKritIds, $selectedAltIds): void {
                 // 1. Update qualitative label-to-score mappings if sent from modal/form
                 $konversiInput = $data['konversi_kualitatif'] ?? [];
                 foreach ($konversiInput as $skId => $pairs) {
@@ -461,17 +587,26 @@ class SesiKeputusanController extends Controller
                     $sk->save();
                 }
 
-                // 2. Save active checkboxes on criteria & alternatives
-                foreach ($sesiKriterias as $skId => $sk) {
-                    $sk->update(['digunakan' => in_array((int) $skId, $selectedKritIds, true)]);
-                }
-                foreach ($sesiAlternatifs as $saId => $sa) {
-                    $sa->update(['digunakan' => in_array((int) $saId, $selectedAltIds, true)]);
-                }
+                // 2. Save active checkboxes on criteria & alternatives via bulk queries
+                SesiKriteria::where('sesi_keputusans_id', $sesiKeputusan->id)
+                    ->whereIn('id', $selectedKritIds)
+                    ->update(['digunakan' => true]);
+                SesiKriteria::where('sesi_keputusans_id', $sesiKeputusan->id)
+                    ->whereNotIn('id', $selectedKritIds)
+                    ->update(['digunakan' => false]);
 
-                // 3. Persist matrix scores (quantitative numbers & qualitative labels)
+                SesiAlternatif::where('sesi_keputusans_id', $sesiKeputusan->id)
+                    ->whereIn('id', $selectedAltIds)
+                    ->update(['digunakan' => true]);
+                SesiAlternatif::where('sesi_keputusans_id', $sesiKeputusan->id)
+                    ->whereNotIn('id', $selectedAltIds)
+                    ->update(['digunakan' => false]);
+
+                // 3. Persist matrix scores via single bulk upsert
                 $nilaiNum = $data['nilai'] ?? [];
                 $nilaiTeks = $data['nilai_teks'] ?? [];
+                $now = now();
+                $upsertRows = [];
 
                 foreach ($sesiAlternatifs as $saId => $sa) {
                     foreach ($sesiKriterias as $skId => $sk) {
@@ -489,39 +624,47 @@ class SesiKeputusanController extends Controller
 
                             if ($teks !== '' && isset($opsiMap[mb_strtolower($teks)])) {
                                 $resolvedNum = $opsiMap[mb_strtolower($teks)];
+                            } elseif ($teks !== '' && is_numeric($teks) && (float) $teks > 0) {
+                                $resolvedNum = (float) $teks;
                             } elseif ($hasNumKey && is_numeric($nilaiNum[$saId][$skId])) {
                                 $resolvedNum = (float) $nilaiNum[$saId][$skId];
                             }
 
-                            Penilaian::updateOrCreate(
-                                [
-                                    'sesi_alternatif_id' => (int) $saId,
-                                    'sesi_kriterias_id' => (int) $skId,
-                                ],
-                                [
-                                    'nilai_teks' => $teks !== '' ? $teks : null,
-                                    'nilai' => $resolvedNum,
-                                ]
-                            );
+                            $upsertRows[] = [
+                                'sesi_alternatif_id' => (int) $saId,
+                                'sesi_kriterias_id' => (int) $skId,
+                                'nilai_teks' => $teks !== '' ? $teks : null,
+                                'nilai' => $resolvedNum,
+                                'created_at' => $now,
+                                'updated_at' => $now,
+                            ];
                         } else {
                             if (! isset($nilaiNum[$saId]) || ! array_key_exists($skId, $nilaiNum[$saId])) {
                                 continue;
                             }
                             $rawVal = $nilaiNum[$saId][$skId];
-                            if ($rawVal !== null && $rawVal !== '' && is_numeric($rawVal)) {
-                                Penilaian::updateOrCreate(
-                                    [
-                                        'sesi_alternatif_id' => (int) $saId,
-                                        'sesi_kriterias_id' => (int) $skId,
-                                    ],
-                                    [
-                                        'nilai' => (float) $rawVal,
-                                        'nilai_teks' => null,
-                                    ]
-                                );
-                            }
+                            $parsedVal = ($rawVal !== null && $rawVal !== '' && is_numeric($rawVal))
+                                ? (float) $rawVal
+                                : null;
+
+                            $upsertRows[] = [
+                                'sesi_alternatif_id' => (int) $saId,
+                                'sesi_kriterias_id' => (int) $skId,
+                                'nilai' => $parsedVal,
+                                'nilai_teks' => null,
+                                'created_at' => $now,
+                                'updated_at' => $now,
+                            ];
                         }
                     }
+                }
+
+                if ($upsertRows !== []) {
+                    Penilaian::upsert(
+                        $upsertRows,
+                        ['sesi_kriterias_id', 'sesi_alternatif_id'],
+                        ['nilai', 'nilai_teks', 'updated_at']
+                    );
                 }
             });
 
@@ -546,7 +689,8 @@ class SesiKeputusanController extends Controller
         }
 
         return redirect()->route('sesi-keputusans.show', $sesiKeputusan)
-            ->with('success', 'Data penilaian dan pilihan kriteria berhasil disimpan.');
+            ->with('success', 'Draf skor penilaian & pilihan supplier/kriteria berhasil disimpan.')
+            ->with('draft_saved_at', now()->format('H:i:s'));
     }
 
     public function hitung(Request $request, SesiKeputusan $sesiKeputusan, TopsisService $topsisService): RedirectResponse

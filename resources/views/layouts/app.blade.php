@@ -217,15 +217,35 @@
 
         <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 print-full">
             @if (session('success'))
-                <div id="flash-success" class="no-print mb-6 rounded-lg border border-slate-200 border-l-4 border-l-teal-600 bg-white px-4 py-3 text-sm text-slate-800 shadow-xs flex items-center justify-between gap-3">
+                <div id="flash-success" class="no-print mb-6 rounded-lg border border-teal-200 border-l-4 border-l-teal-600 bg-teal-50/50 px-4 py-3 text-sm text-slate-800 shadow-xs flex items-center justify-between gap-3">
                     <div class="flex items-center gap-2.5">
                         <svg class="w-4 h-4 text-teal-600 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
-                        <span>{{ session('success') }}</span>
+                        <span class="font-medium">{{ session('success') }}</span>
                     </div>
                     <button type="button" onclick="document.getElementById('flash-success').remove()" class="text-slate-400 hover:text-slate-600 cursor-pointer p-1">
                         <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
                     </button>
                 </div>
+
+                <!-- Floating Toast Notice (tetap terlihat meski halaman sedang di-scroll ke bawah) -->
+                <div id="toast-success" class="no-print fixed bottom-5 right-5 z-50 max-w-sm rounded-lg border border-teal-700 bg-slate-900 text-white px-4 py-3 text-xs shadow-lg flex items-center gap-3 transition-opacity duration-300">
+                    <div class="w-5 h-5 rounded-full bg-teal-600 flex items-center justify-center shrink-0">
+                        <svg class="w-3.5 h-3.5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
+                    </div>
+                    <span class="font-medium leading-snug">{{ session('success') }}</span>
+                    <button type="button" onclick="document.getElementById('toast-success')?.remove()" class="text-slate-400 hover:text-white cursor-pointer p-0.5 ml-1">
+                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
+                    </button>
+                </div>
+                <script>
+                    setTimeout(() => {
+                        const t = document.getElementById('toast-success');
+                        if (t) {
+                            t.style.opacity = '0';
+                            setTimeout(() => t.remove(), 300);
+                        }
+                    }, 4500);
+                </script>
             @endif
 
             @if ($errors->any())

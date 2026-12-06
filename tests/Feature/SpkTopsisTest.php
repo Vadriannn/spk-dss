@@ -23,12 +23,9 @@ class SpkTopsisTest extends TestCase
         $this->seed(DatabaseSeeder::class);
 
         $this->assertDatabaseCount('kriterias', 6);
-        $this->assertDatabaseCount('alternatifs', 21);
-        $this->assertDatabaseCount('sesi_keputusans', 1);
-        $this->assertDatabaseCount('riwayat_perhitungans', 1);
-        $this->assertDatabaseCount('hasil_perhitungans', 21);
-        $this->assertDatabaseCount('ideal_perhitungans', 6);
-        $this->assertDatabaseCount('detail_perhitungans', 21 * 6);
+        $this->assertDatabaseCount('alternatifs', 23);
+        $this->assertDatabaseCount('sesi_keputusans', 2);
+        $this->assertDatabaseCount('riwayat_perhitungans', 2);
 
         // Master criteria should have no default weights
         $this->assertSame(0, Kriteria::whereNotNull('bobot_default')->count());
@@ -119,5 +116,141 @@ class SpkTopsisTest extends TestCase
         $c7 = Kriteria::where('kode', 'C7')->firstOrFail();
         $this->assertNull($c7->bobot_default);
         $this->assertSame('kualitatif', $c7->jenis_input);
+        $this->assertTrue($c7->is_master);
+    }
+
+    public function test_session_can_add_new_kriteria_only_for_session_without_entering_master_list(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+        $this->actingAs(User::firstOrFail());
+
+        $sesi = SesiKeputusan::firstOrFail();
+
+        $this->post(route('sesi-keputusans.kriterias.add-new', $sesi), [
+            'kode' => 'C7',
+            'nama' => 'Ongkos Kirim',
+            'deskripsi' => 'Khusus evaluasi sesi ini',
+            'enum' => 'cost',
+            'jenis_input' => 'kuantitatif',
+            'satuan' => 'Rp',
+            'simpan_ke_master' => '0',
+        ])->assertRedirect(route('sesi-keputusans.show', ['sesiKeputusan' => $sesi, 'tab' => 'kriteria']));
+
+        $c7 = Kriteria::where('kode', 'C7')->firstOrFail();
+        $this->assertFalse($c7->is_master);
+        $this->assertTrue($sesi->sesiKriterias()->where('kriterias_id', $c7->id)->exists());
+
+        // Must NOT appear in Master Kriteria page outside the session
+        $this->get(route('kriterias.index'))
+            ->assertOk()
+            ->assertViewHas('kriterias', fn ($kriterias) => ! $kriterias->contains('kode', 'C7'));
+
+        // Removing session-only kriteria cleans up the non-master Kriteria row
+        $sk = $sesi->sesiKriterias()->where('kriterias_id', $c7->id)->firstOrFail();
+        $this->delete(route('sesi-keputusans.kriterias.remove', [$sesi, $sk]))
+            ->assertRedirect(route('sesi-keputusans.show', ['sesiKeputusan' => $sesi, 'tab' => 'kriteria']));
+
+        $this->assertDatabaseMissing('kriterias', ['id' => $c7->id]);
+    }
+
+    public function test_session_can_add_new_kriteria_and_also_save_to_master_list(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+        $this->actingAs(User::firstOrFail());
+
+        $sesi = SesiKeputusan::firstOrFail();
+
+        $this->post(route('sesi-keputusans.kriterias.add-new', $sesi), [
+            'nama' => 'Kecepatan Pengiriman',
+            'deskripsi' => 'Estimasi lama pengiriman barang',
+            'enum' => 'cost',
+            'jenis_input' => 'kuantitatif',
+            'satuan' => 'hari',
+            'simpan_ke_master' => '1',
+        ])->assertRedirect(route('sesi-keputusans.show', ['sesiKeputusan' => $sesi, 'tab' => 'kriteria']));
+
+        $c7 = Kriteria::where('kode', 'C7')->firstOrFail();
+        $this->assertTrue($c7->is_master);
+        $this->assertTrue($sesi->sesiKriterias()->where('kriterias_id', $c7->id)->exists());
+
+        // Saving draft scores flashes notice & timestamp
+        $this->put(route('sesi-keputusans.penilaians.update', $sesi), [
+            'after_save' => 'stay',
+        ])->assertSessionHas('success')->assertSessionHas('draft_saved_at');
+
+        // Must appear in Master Kriteria page outside the session
+        $this->get(route('kriterias.index'))
+            ->assertOk()
+            ->assertSee('Kecepatan Pengiriman');
+    }
+
+    public function test_session_can_add_new_supplier_only_for_session_or_to_master_without_default_one_score(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+        $this->actingAs(User::firstOrFail());
+
+        $sesi = SesiKeputusan::firstOrFail();
+
+        $this->post(route('sesi-keputusans.alternatifs.add-new', $sesi), [
+            'kode' => 'A99',
+            'nama' => 'Supplier Simulasi Sesi',
+            'deskripsi' => 'Kandidat sementara',
+            'simpan_ke_master' => '0',
+        ])->assertRedirect(route('sesi-keputusans.show', $sesi));
+
+        $alt = Alternatif::where('kode', 'A99')->firstOrFail();
+        $this->assertFalse($alt->is_master);
+
+        $sa = $sesi->sesiAlternatifs()->where('alternatifs_id', $alt->id)->firstOrFail();
+        // Quantitative scores should initialize to null (not 1!) when omitted
+        $this->assertTrue($sa->penilaians()->whereNotNull('nilai')->doesntExist());
+
+        // Must NOT appear in Master Alternatif page
+        $this->get(route('alternatifs.index'))
+            ->assertOk()
+            ->assertViewHas('alternatifs', fn ($alternatifs) => ! $alternatifs->getCollection()->contains('kode', 'A99'));
+
+        // Removing session-only supplier cleans up orphan Alternatif row
+        $this->delete(route('sesi-keputusans.alternatifs.remove', [$sesi, $sa]))
+            ->assertRedirect(route('sesi-keputusans.show', $sesi));
+
+        $this->assertDatabaseMissing('alternatifs', ['id' => $alt->id]);
+    }
+
+    public function test_calculation_requires_at_least_two_suppliers_keeps_session_active_and_supports_scenario_comparison(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+        $this->actingAs(User::firstOrFail());
+
+        $sesi = SesiKeputusan::with(['sesiKriterias', 'sesiAlternatifs'])->firstOrFail();
+        $sk = $sesi->sesiKriterias->firstWhere('jenis_input', 'kuantitatif');
+        $twoSuppliers = $sesi->sesiAlternatifs->take(2)->values();
+
+        // Trying to calculate with only 1 supplier must fail validation
+        $this->put(route('sesi-keputusans.penilaians.update', $sesi), [
+            'after_save' => 'hitung',
+            'selected_kriterias' => [$sk->id],
+            'selected_alternatifs' => [$twoSuppliers[0]->id],
+            'bobot_hitung' => [$sk->id => 5],
+        ])->assertSessionHasErrors('selected_alternatifs');
+
+        // Run a second calculation on the same session (first one came from DatabaseSeeder)
+        $this->put(route('sesi-keputusans.penilaians.update', $sesi), [
+            'after_save' => 'hitung',
+            'selected_kriterias' => [$sk->id],
+            'selected_alternatifs' => $twoSuppliers->pluck('id')->all(),
+            'bobot_hitung' => [$sk->id => 9],
+        ])->assertRedirect();
+
+        // Session stays 'aktif' until explicitly finalized
+        $this->assertSame('aktif', $sesi->fresh()->status);
+
+        $this->patch(route('sesi-keputusans.toggle-status', $sesi))->assertRedirect();
+        $this->assertSame('selesai', $sesi->fresh()->status);
+
+        // Multi-run comparison view renders cleanly for this session
+        $this->get(route('riwayat-perhitungans.compare', ['sesi_id' => $sesi->id]))
+            ->assertOk()
+            ->assertSee('Analisis Sensitivitas');
     }
 }

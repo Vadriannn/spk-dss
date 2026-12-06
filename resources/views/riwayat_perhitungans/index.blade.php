@@ -57,6 +57,12 @@
                                 </td>
                                 <td class="px-5 py-3.5 text-right whitespace-nowrap">
                                     <div class="inline-flex items-center gap-2">
+                                        @if (($sesiRunCounts[$r->sesi_keputusans_id] ?? 0) >= 2)
+                                            <a href="{{ route('riwayat-perhitungans.compare', ['sesi_id' => $r->sesi_keputusans_id]) }}"
+                                               class="px-2.5 py-1.5 rounded-md border border-teal-200 bg-teal-50/70 hover:bg-teal-100/70 text-teal-800 text-xs font-semibold transition">
+                                                Bandingkan ({{ $sesiRunCounts[$r->sesi_keputusans_id] }})
+                                            </a>
+                                        @endif
                                         <a href="{{ route('riwayat-perhitungans.show', $r) }}"
                                            class="px-3 py-1.5 rounded-md bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold transition">
                                             Buka Laporan

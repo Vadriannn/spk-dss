@@ -12,8 +12,11 @@ class AlternatifController extends Controller
 {
     public function index(): View
     {
-        $alternatifs = Alternatif::withCount('sesiAlternatifs')->orderBy('id')->paginate(15);
+        $alternatifs = Alternatif::master()->withCount('sesiAlternatifs')->orderBy('id')->paginate(15);
         $nextNumber = Alternatif::count() + 1;
+        while (Alternatif::where('kode', 'A' . $nextNumber)->exists()) {
+            $nextNumber++;
+        }
         $suggestedCode = 'A' . $nextNumber;
 
         return view('alternatifs.index', compact('alternatifs', 'suggestedCode'));
@@ -26,6 +29,8 @@ class AlternatifController extends Controller
             'nama' => ['required', 'string', 'max:100'],
             'deskripsi' => ['nullable', 'string'],
         ]);
+
+        $data['is_master'] = true;
 
         Alternatif::create($data);
 

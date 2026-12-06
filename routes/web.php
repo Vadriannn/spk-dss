@@ -43,10 +43,12 @@ Route::middleware('auth')->group(function () {
     Route::post('/sesi-keputusans', [SesiKeputusanController::class, 'store'])->name('sesi-keputusans.store');
     Route::get('/sesi-keputusans/{sesiKeputusan}', [SesiKeputusanController::class, 'show'])->name('sesi-keputusans.show');
     Route::put('/sesi-keputusans/{sesiKeputusan}', [SesiKeputusanController::class, 'update'])->name('sesi-keputusans.update');
+    Route::patch('/sesi-keputusans/{sesiKeputusan}/status', [SesiKeputusanController::class, 'toggleStatus'])->name('sesi-keputusans.toggle-status');
     Route::delete('/sesi-keputusans/{sesiKeputusan}', [SesiKeputusanController::class, 'destroy'])->name('sesi-keputusans.destroy');
 
     Route::put('/sesi-keputusans/{sesiKeputusan}/kriterias', [SesiKeputusanController::class, 'updateKriterias'])->name('sesi-keputusans.kriterias.update');
     Route::post('/sesi-keputusans/{sesiKeputusan}/kriterias', [SesiKeputusanController::class, 'addKriteria'])->name('sesi-keputusans.kriterias.add');
+    Route::post('/sesi-keputusans/{sesiKeputusan}/kriterias/new', [SesiKeputusanController::class, 'addNewKriteria'])->name('sesi-keputusans.kriterias.add-new');
     Route::delete('/sesi-keputusans/{sesiKeputusan}/kriterias/{sesiKriteria}', [SesiKeputusanController::class, 'removeKriteria'])->name('sesi-keputusans.kriterias.remove');
 
     Route::post('/sesi-keputusans/{sesiKeputusan}/alternatifs/existing', [SesiKeputusanController::class, 'addExistingAlternatif'])->name('sesi-keputusans.alternatifs.add-existing');
@@ -58,6 +60,7 @@ Route::middleware('auth')->group(function () {
 
     // Riwayat Perhitungan & Detail TOPSIS
     Route::get('/riwayat-perhitungans', [RiwayatPerhitunganController::class, 'index'])->name('riwayat-perhitungans.index');
+    Route::get('/riwayat-perhitungans/bandingkan', [RiwayatPerhitunganController::class, 'compare'])->name('riwayat-perhitungans.compare');
     Route::get('/riwayat-perhitungans/{riwayatPerhitungan}', [RiwayatPerhitunganController::class, 'show'])->name('riwayat-perhitungans.show');
     Route::delete('/riwayat-perhitungans/{riwayatPerhitungan}', [RiwayatPerhitunganController::class, 'destroy'])->name('riwayat-perhitungans.destroy');
 });

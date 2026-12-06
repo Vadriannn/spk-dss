@@ -127,9 +127,9 @@
             @csrf
             <div class="grid grid-cols-3 gap-3">
                 <div>
-                    <label class="block font-semibold text-slate-700 mb-1">Kode <span class="text-rose-600">*</span></label>
-                    <input type="text" name="kode" value="{{ old('kode', 'C' . ($kriterias->count() + 1)) }}" required
-                           class="w-full rounded-md border border-slate-300 px-3 py-2 text-sm font-semibold tabular-nums focus:border-teal-700 focus:outline-none">
+                    <label class="block font-semibold text-slate-700 mb-1">Kode (Otomatis)</label>
+                    <input type="text" name="kode" value="{{ $suggestedCode }}" readonly
+                           class="w-full rounded-md border border-slate-200 bg-slate-100 px-3 py-2 text-sm font-semibold text-slate-600 tabular-nums cursor-not-allowed focus:outline-none">
                 </div>
                 <div class="col-span-2">
                     <label class="block font-semibold text-slate-700 mb-1">Nama Kriteria <span class="text-rose-600">*</span></label>

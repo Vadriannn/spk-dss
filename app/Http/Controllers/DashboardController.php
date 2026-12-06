@@ -12,8 +12,8 @@ class DashboardController extends Controller
 {
     public function index(): View
     {
-        $totalKriteria = Kriteria::count();
-        $totalAlternatif = Alternatif::count();
+        $totalKriteria = Kriteria::master()->count();
+        $totalAlternatif = Alternatif::master()->count();
         $totalSesi = SesiKeputusan::count();
         $totalRiwayat = RiwayatPerhitungan::count();
 

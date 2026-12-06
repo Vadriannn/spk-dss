@@ -7,7 +7,9 @@ use App\Models\HasilPerhitungan;
 use App\Models\IdealPerhitungan;
 use App\Models\Penilaian;
 use App\Models\RiwayatPerhitungan;
+use App\Models\SesiAlternatif;
 use App\Models\SesiKeputusan;
+use App\Models\SesiKriteria;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
@@ -52,8 +54,8 @@ class TopsisService
             throw new InvalidArgumentException('Pilih minimal 1 kriteria untuk menjalankan perhitungan.');
         }
 
-        if ($sesiAlternatifs->isEmpty()) {
-            throw new InvalidArgumentException('Pilih minimal 1 alternatif supplier untuk menjalankan perhitungan.');
+        if ($sesiAlternatifs->count() < 2) {
+            throw new InvalidArgumentException('Pilih minimal 2 alternatif supplier untuk dibandingkan dalam perhitungan TOPSIS.');
         }
 
         // Resolve raw weights (scale 1..10) per active criterion
@@ -104,8 +106,13 @@ class TopsisService
 
                     if ($label !== '' && isset($opsiMap[$lower])) {
                         $val = (float) $opsiMap[$lower];
+                        $savedLabel = $label;
+                    } elseif ($label !== '' && is_numeric($label) && (float) $label > 0) {
+                        $val = (float) $label;
+                        $savedLabel = null;
                     } elseif ($p && $p->nilai !== null && (float) $p->nilai > 0) {
                         $val = (float) $p->nilai;
+                        $savedLabel = ($label !== '' && ! is_numeric($label)) ? $label : null;
                     } else {
                         $supplierName = $sa->alternatif->nama;
                         $kritName = $sk->kriteria->nama;
@@ -114,7 +121,7 @@ class TopsisService
                     }
 
                     $matrixX[$sa->id][$sk->id] = $val;
-                    $matrixLabels[$sa->id][$sk->id] = $label !== '' ? $label : null;
+                    $matrixLabels[$sa->id][$sk->id] = $savedLabel;
                 } else {
                     $val = ($p && $p->nilai !== null) ? (float) $p->nilai : 0.0;
                     if ($val <= 0.0) {
@@ -177,7 +184,7 @@ class TopsisService
             $dPos = sqrt($sumPos);
             $dNeg = sqrt($sumNeg);
             $denom = $dPos + $dNeg;
-            $preferensi = $denom > 0.0 ? ($dNeg / $denom) : ($sesiAlternatifs->count() === 1 ? 1.0 : 0.0);
+            $preferensi = $denom > 0.0 ? ($dNeg / $denom) : 0.5;
 
             $results[] = [
                 'sesi_alternatif_id' => $sa->id,
@@ -216,22 +223,28 @@ class TopsisService
         ): RiwayatPerhitungan {
             $now = now();
 
-            // Persist latest active flags & weights on session records for convenience
-            $activeSkIds = $sesiKriterias->pluck('id')->flip();
-            foreach ($allKriterias as $sk) {
-                $isActive = isset($activeSkIds[$sk->id]);
-                $sk->update([
-                    'digunakan' => $isActive,
-                    'bobot' => $isActive ? $rawWeights[$sk->id] : $sk->bobot,
-                ]);
+            // Persist latest active flags & weights via bulk queries
+            $activeSkList = $sesiKriterias->pluck('id')->all();
+            SesiKriteria::where('sesi_keputusans_id', $sesi->id)
+                ->whereIn('id', $activeSkList)
+                ->update(['digunakan' => true]);
+            SesiKriteria::where('sesi_keputusans_id', $sesi->id)
+                ->whereNotIn('id', $activeSkList)
+                ->update(['digunakan' => false]);
+
+            foreach ($sesiKriterias as $sk) {
+                if ((float) $sk->bobot !== (float) $rawWeights[$sk->id]) {
+                    SesiKriteria::where('id', $sk->id)->update(['bobot' => $rawWeights[$sk->id]]);
+                }
             }
 
-            $activeSaIds = $sesiAlternatifs->pluck('id')->flip();
-            foreach ($allAlternatifs as $sa) {
-                $sa->update([
-                    'digunakan' => isset($activeSaIds[$sa->id]),
-                ]);
-            }
+            $activeSaList = $sesiAlternatifs->pluck('id')->all();
+            SesiAlternatif::where('sesi_keputusans_id', $sesi->id)
+                ->whereIn('id', $activeSaList)
+                ->update(['digunakan' => true]);
+            SesiAlternatif::where('sesi_keputusans_id', $sesi->id)
+                ->whereNotIn('id', $activeSaList)
+                ->update(['digunakan' => false]);
 
             $riwayat = RiwayatPerhitungan::create([
                 'waktu' => $now,
@@ -288,7 +301,9 @@ class TopsisService
             }
             HasilPerhitungan::insert($hasilRows);
 
-            $sesi->update(['status' => 'selesai']);
+            if ($sesi->status === 'draft') {
+                $sesi->update(['status' => 'aktif']);
+            }
 
             return $riwayat;
         });

@@ -34,6 +34,22 @@
         </div>
 
         <div class="no-print flex flex-wrap items-center gap-2 shrink-0">
+            @if (($siblingCount ?? 0) >= 2)
+                <a href="{{ route('riwayat-perhitungans.compare', ['sesi_id' => $riwayatPerhitungan->sesi_keputusans_id]) }}"
+                   class="px-3.5 py-2 rounded-md border border-teal-200 bg-teal-50/70 hover:bg-teal-100/70 text-teal-800 text-xs font-semibold transition">
+                    Bandingkan {{ $siblingCount }} Skenario
+                </a>
+            @endif
+            @if ($riwayatPerhitungan->sesiKeputusan->status !== 'selesai')
+                <form action="{{ route('sesi-keputusans.toggle-status', $riwayatPerhitungan->sesiKeputusan) }}" method="POST" class="inline">
+                    @csrf
+                    @method('PATCH')
+                    <button type="submit"
+                            class="px-3.5 py-2 rounded-md border border-teal-700 bg-white hover:bg-teal-50 text-teal-800 text-xs font-semibold transition cursor-pointer">
+                        Tetapkan Keputusan Selesai
+                    </button>
+                </form>
+            @endif
             <a href="{{ route('sesi-keputusans.show', $riwayatPerhitungan->sesiKeputusan) }}"
                class="px-3.5 py-2 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition">
                 Ubah Kriteria / Hitung Ulang

@@ -12,15 +12,16 @@ class KriteriaController extends Controller
 {
     public function index(): View
     {
-        $kriterias = Kriteria::orderBy('id')->get();
+        $kriterias = Kriteria::master()->orderBy('id')->get();
+        $suggestedCode = Kriteria::generateNextCode('C');
 
-        return view('kriterias.index', compact('kriterias'));
+        return view('kriterias.index', compact('kriterias', 'suggestedCode'));
     }
 
     public function store(Request $request): RedirectResponse
     {
         $data = $request->validate([
-            'kode' => ['required', 'string', 'max:45', 'unique:kriterias,kode'],
+            'kode' => ['nullable', 'string', 'max:45', 'unique:kriterias,kode'],
             'nama' => ['required', 'string', 'max:100'],
             'deskripsi' => ['nullable', 'string'],
             'enum' => ['required', Rule::in(['benefit', 'cost'])],
@@ -28,9 +29,12 @@ class KriteriaController extends Controller
             'satuan' => ['nullable', 'string', 'max:30'],
         ]);
 
+        $data['kode'] = ! empty($data['kode']) ? trim($data['kode']) : Kriteria::generateNextCode('C');
+
         $data['jenis_input'] = $data['jenis_input'] ?? 'kuantitatif';
         $data['satuan'] = $data['jenis_input'] === 'kuantitatif' ? ($data['satuan'] ?? null) : null;
         $data['bobot_default'] = null;
+        $data['is_master'] = true;
 
         Kriteria::create($data);
 
