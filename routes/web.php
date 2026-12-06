@@ -7,6 +7,7 @@ use App\Http\Controllers\KriteriaController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\RiwayatPerhitunganController;
 use App\Http\Controllers\SesiKeputusanController;
+use App\Http\Controllers\UserController;
 use Illuminate\Support\Facades\Route;
 
 // Authentication (guest only)
@@ -43,7 +44,6 @@ Route::middleware('auth')->group(function () {
     Route::post('/sesi-keputusans', [SesiKeputusanController::class, 'store'])->name('sesi-keputusans.store');
     Route::get('/sesi-keputusans/{sesiKeputusan}', [SesiKeputusanController::class, 'show'])->name('sesi-keputusans.show');
     Route::put('/sesi-keputusans/{sesiKeputusan}', [SesiKeputusanController::class, 'update'])->name('sesi-keputusans.update');
-    Route::patch('/sesi-keputusans/{sesiKeputusan}/status', [SesiKeputusanController::class, 'toggleStatus'])->name('sesi-keputusans.toggle-status');
     Route::delete('/sesi-keputusans/{sesiKeputusan}', [SesiKeputusanController::class, 'destroy'])->name('sesi-keputusans.destroy');
 
     Route::put('/sesi-keputusans/{sesiKeputusan}/kriterias', [SesiKeputusanController::class, 'updateKriterias'])->name('sesi-keputusans.kriterias.update');
@@ -56,12 +56,21 @@ Route::middleware('auth')->group(function () {
     Route::delete('/sesi-keputusans/{sesiKeputusan}/alternatifs/{sesiAlternatif}', [SesiKeputusanController::class, 'removeAlternatif'])->name('sesi-keputusans.alternatifs.remove');
 
     Route::put('/sesi-keputusans/{sesiKeputusan}/penilaians', [SesiKeputusanController::class, 'updatePenilaian'])->name('sesi-keputusans.penilaians.update');
-    Route::post('/sesi-keputusans/{sesiKeputusan}/hitung', [SesiKeputusanController::class, 'hitung'])->name('sesi-keputusans.hitung');
 
-    // Riwayat Perhitungan & Detail TOPSIS
-    Route::get('/riwayat-perhitungans', [RiwayatPerhitunganController::class, 'index'])->name('riwayat-perhitungans.index');
-    Route::get('/riwayat-perhitungans/bandingkan', [RiwayatPerhitunganController::class, 'compare'])->name('riwayat-perhitungans.compare');
-    Route::get('/riwayat-perhitungans/{riwayatPerhitungan}', [RiwayatPerhitunganController::class, 'show'])->name('riwayat-perhitungans.show');
-    Route::delete('/riwayat-perhitungans/{riwayatPerhitungan}', [RiwayatPerhitunganController::class, 'destroy'])->name('riwayat-perhitungans.destroy');
+    // Khusus Manager: Hitung TOPSIS, Lihat Hasil Akhir & Riwayat, Tetapkan Status Selesai, Kelola Pengguna
+    Route::middleware('manager')->group(function () {
+        Route::patch('/sesi-keputusans/{sesiKeputusan}/status', [SesiKeputusanController::class, 'toggleStatus'])->name('sesi-keputusans.toggle-status');
+        Route::post('/sesi-keputusans/{sesiKeputusan}/hitung', [SesiKeputusanController::class, 'hitung'])->name('sesi-keputusans.hitung');
+
+        Route::get('/riwayat-perhitungans', [RiwayatPerhitunganController::class, 'index'])->name('riwayat-perhitungans.index');
+        Route::get('/riwayat-perhitungans/bandingkan', [RiwayatPerhitunganController::class, 'compare'])->name('riwayat-perhitungans.compare');
+        Route::get('/riwayat-perhitungans/{riwayatPerhitungan}', [RiwayatPerhitunganController::class, 'show'])->name('riwayat-perhitungans.show');
+        Route::delete('/riwayat-perhitungans/{riwayatPerhitungan}', [RiwayatPerhitunganController::class, 'destroy'])->name('riwayat-perhitungans.destroy');
+
+        Route::get('/penggunas', [UserController::class, 'index'])->name('users.index');
+        Route::post('/penggunas', [UserController::class, 'store'])->name('users.store');
+        Route::put('/penggunas/{user}', [UserController::class, 'update'])->name('users.update');
+        Route::delete('/penggunas/{user}', [UserController::class, 'destroy'])->name('users.destroy');
+    });
 });
 

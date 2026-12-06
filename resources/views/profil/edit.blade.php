@@ -24,6 +24,14 @@
                 <dt class="text-xs font-medium text-slate-500 sm:pt-0.5">Alamat Email</dt>
                 <dd class="sm:col-span-2 text-slate-700">{{ auth()->user()->email }}</dd>
             </div>
+            <div class="px-5 py-3.5 grid grid-cols-1 sm:grid-cols-3 gap-1">
+                <dt class="text-xs font-medium text-slate-500 sm:pt-0.5">Peran Akses</dt>
+                <dd class="sm:col-span-2">
+                    <span class="inline-flex px-2.5 py-0.5 rounded text-xs font-semibold {{ auth()->user()->isManager() ? 'bg-teal-50 text-teal-800 border border-teal-200' : 'bg-slate-100 text-slate-700 border border-slate-200' }}">
+                        {{ auth()->user()->roleLabel() }}
+                    </span>
+                </dd>
+            </div>
         </dl>
     </div>
 

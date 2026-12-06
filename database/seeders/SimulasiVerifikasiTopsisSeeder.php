@@ -20,7 +20,7 @@ class SimulasiVerifikasiTopsisSeeder extends Seeder
      */
     public function run(): void
     {
-        $admin = User::where('email', 'admin@faency.id')->first() ?? User::firstOrFail();
+        $admin = User::where('email', 'manager@faency.id')->first() ?? User::firstOrFail();
 
         // Pastikan 2 supplier tambahan untuk skenario seleksi kuartal baru tersedia
         $extraSuppliers = [

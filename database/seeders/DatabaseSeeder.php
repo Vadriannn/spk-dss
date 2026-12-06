@@ -5,6 +5,7 @@ namespace Database\Seeders;
 use App\Models\Alternatif;
 use App\Models\Kriteria;
 use App\Models\Penilaian;
+use App\Models\Role;
 use App\Models\SesiAlternatif;
 use App\Models\SesiKeputusan;
 use App\Models\SesiKriteria;
@@ -20,10 +21,23 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
+        $managerRole = Role::managerRole();
+        $staffRole = Role::staffRole();
+
         $admin = User::updateOrCreate(
-            ['email' => 'admin@faency.id'],
+            ['email' => 'manager@faency.id'],
             [
-                'nama' => 'Admin Faency.id',
+                'nama' => 'Manager Faency.id',
+                'roles_id' => $managerRole->id,
+                'password' => Hash::make('password'),
+            ]
+        );
+
+        User::updateOrCreate(
+            ['email' => 'staff@faency.id'],
+            [
+                'nama' => 'Staff',
+                'roles_id' => $staffRole->id,
                 'password' => Hash::make('password'),
             ]
         );

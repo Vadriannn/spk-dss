@@ -4,7 +4,8 @@
 
 @section('content')
 @php
-    $topWinner = ($latestRiwayat && $latestRiwayat->hasilPerhitungans->isNotEmpty())
+    $isManager = auth()->user()?->isManager() ?? false;
+    $topWinner = ($isManager && $latestRiwayat && $latestRiwayat->hasilPerhitungans->isNotEmpty())
         ? $latestRiwayat->hasilPerhitungans->first()
         : null;
     $activeSesi = $recentSesis->first();
@@ -14,8 +15,12 @@
     <!-- Page Header -->
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-            <h1 class="text-xl font-bold text-slate-900 tracking-tight">Ringkasan Rekomendasi Supplier</h1>
-            <p class="text-sm text-slate-500 mt-0.5">Supplier terbaik berdasarkan penilaian terakhir.</p>
+            <h1 class="text-xl font-bold text-slate-900 tracking-tight">
+                {{ $isManager ? 'Ringkasan Rekomendasi Supplier' : 'Ringkasan Operasional Penilaian' }}
+            </h1>
+            <p class="text-sm text-slate-500 mt-0.5">
+                {{ $isManager ? 'Supplier terbaik berdasarkan penilaian terakhir.' : 'Kelola data kandidat pemasok, buat sesi penilaian, dan input skor lapangan.' }}
+            </p>
         </div>
         <div class="flex flex-wrap items-center gap-2.5 shrink-0">
             <a href="{{ route('sesi-keputusans.index', ['buat' => 1]) }}"
@@ -32,28 +37,30 @@
     </div>
 
     <!-- Ringkasan Angka Utama -->
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div class="bg-white border border-slate-200 rounded-lg p-4 sm:p-5 flex flex-col justify-between">
-            <div class="flex items-center justify-between gap-2">
-                <span class="text-xs font-medium text-slate-500">Supplier Terbaik (#1)</span>
+    <div class="grid grid-cols-1 sm:grid-cols-2 {{ $isManager ? 'lg:grid-cols-4' : 'lg:grid-cols-3' }} gap-4">
+        @if ($isManager)
+            <div class="bg-white border border-slate-200 rounded-lg p-4 sm:p-5 flex flex-col justify-between">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-xs font-medium text-slate-500">Supplier Terbaik (#1)</span>
+                    @if ($topWinner)
+                        <a href="{{ route('riwayat-perhitungans.show', $latestRiwayat) }}" class="text-xs font-medium text-teal-700 hover:underline shrink-0">Lihat detail &rarr;</a>
+                    @endif
+                </div>
                 @if ($topWinner)
-                    <a href="{{ route('riwayat-perhitungans.show', $latestRiwayat) }}" class="text-xs font-medium text-teal-700 hover:underline shrink-0">Lihat detail &rarr;</a>
+                    <div class="mt-2.5 flex items-baseline justify-between gap-2">
+                        <div class="text-lg font-bold text-slate-900 truncate" title="{{ $topWinner->sesiAlternatif->alternatif->nama }}">
+                            {{ $topWinner->sesiAlternatif->alternatif->nama }}
+                        </div>
+                        <span class="text-sm font-bold text-teal-700 tabular-nums shrink-0">
+                            {{ number_format($topWinner->nilai_preferensi * 100, 1) }}%
+                        </span>
+                    </div>
+                    <div class="mt-1 text-xs text-slate-400">{{ $topWinner->sesiAlternatif->alternatif->kode }}</div>
+                @else
+                    <div class="mt-2.5 text-base font-semibold text-slate-400">Belum dihitung</div>
                 @endif
             </div>
-            @if ($topWinner)
-                <div class="mt-2.5 flex items-baseline justify-between gap-2">
-                    <div class="text-lg font-bold text-slate-900 truncate" title="{{ $topWinner->sesiAlternatif->alternatif->nama }}">
-                        {{ $topWinner->sesiAlternatif->alternatif->nama }}
-                    </div>
-                    <span class="text-sm font-bold text-teal-700 tabular-nums shrink-0">
-                        {{ number_format($topWinner->nilai_preferensi * 100, 1) }}%
-                    </span>
-                </div>
-                <div class="mt-1 text-xs text-slate-400">{{ $topWinner->sesiAlternatif->alternatif->kode }}</div>
-            @else
-                <div class="mt-2.5 text-base font-semibold text-slate-400">Belum dihitung</div>
-            @endif
-        </div>
+        @endif
 
         <div class="bg-white border border-slate-200 rounded-lg p-4 sm:p-5 flex flex-col justify-between">
             <div class="flex items-center justify-between gap-2">
@@ -73,14 +80,19 @@
 
         <div class="bg-white border border-slate-200 rounded-lg p-4 sm:p-5 flex flex-col justify-between">
             <div class="flex items-center justify-between gap-2">
-                <span class="text-xs font-medium text-slate-500">Sesi &amp; Riwayat</span>
-                <a href="{{ route('riwayat-perhitungans.index') }}" class="text-xs font-medium text-teal-700 hover:underline shrink-0">{{ $totalRiwayat }} hasil &rarr;</a>
+                <span class="text-xs font-medium text-slate-500">{{ $isManager ? 'Sesi & Riwayat' : 'Total Sesi Penilaian' }}</span>
+                @if ($isManager)
+                    <a href="{{ route('riwayat-perhitungans.index') }}" class="text-xs font-medium text-teal-700 hover:underline shrink-0">{{ $totalRiwayat }} hasil &rarr;</a>
+                @else
+                    <a href="{{ route('sesi-keputusans.index') }}" class="text-xs font-medium text-teal-700 hover:underline shrink-0">Buka sesi &rarr;</a>
+                @endif
             </div>
             <div class="mt-2.5 text-2xl font-bold text-slate-900 tabular-nums">{{ $totalSesi }}</div>
         </div>
     </div>
 
     <!-- Main Content Grid -->
+    @if ($isManager)
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <!-- Left 2/3: Latest Ranking -->
         <div class="lg:col-span-2 bg-white border border-slate-200 rounded-lg overflow-hidden">
@@ -209,5 +221,41 @@
             </div>
         </div>
     </div>
+    @else
+    <div class="bg-white border border-slate-200 rounded-lg overflow-hidden">
+        <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+            <div>
+                <h2 class="text-sm font-bold text-slate-900">Sesi Penilaian Terbaru</h2>
+                <p class="text-xs text-slate-500 mt-0.5">Pilih sesi untuk melengkapi skor kandidat supplier. Perhitungan bobot &amp; hasil peringkat akhir dikelola oleh Manager.</p>
+            </div>
+            <a href="{{ route('sesi-keputusans.index') }}" class="text-xs font-semibold text-teal-700 hover:underline">Lihat Semua &rarr;</a>
+        </div>
+        <div class="divide-y divide-slate-100">
+            @forelse ($recentSesis as $sesi)
+                <div class="px-5 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 hover:bg-slate-50/70 transition">
+                    <div>
+                        <a href="{{ route('sesi-keputusans.show', $sesi) }}" class="text-sm font-semibold text-slate-900 hover:text-teal-700">
+                            {{ $sesi->nama }}
+                        </a>
+                        <div class="text-xs text-slate-500 mt-0.5 tabular-nums">
+                            {{ $sesi->sesi_alternatifs_count }} supplier &middot; {{ $sesi->sesi_kriterias_count }} kriteria
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2.5 shrink-0">
+                        <span class="px-2 py-0.5 rounded text-[11px] font-semibold {{ $sesi->status === 'selesai' ? 'bg-teal-50 text-teal-800 border border-teal-200' : 'bg-slate-100 text-slate-700' }}">
+                            {{ ucfirst($sesi->status) }}
+                        </span>
+                        <a href="{{ route('sesi-keputusans.show', $sesi) }}"
+                           class="px-3.5 py-1.5 rounded-md bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold transition">
+                            Input Skor Supplier &rarr;
+                        </a>
+                    </div>
+                </div>
+            @empty
+                <div class="p-8 text-center text-xs text-slate-500">Belum ada sesi penilaian.</div>
+            @endforelse
+        </div>
+    </div>
+    @endif
 </div>
 @endsection

@@ -113,19 +113,21 @@
                         <span>Penilaian Supplier</span>
                     </a>
 
-                    @php $isRiwayat = request()->routeIs('riwayat-perhitungans.*'); @endphp
-                    <a href="{{ route('riwayat-perhitungans.index') }}"
-                       class="relative flex items-center gap-3 px-3 py-2 rounded-md text-[13.5px] transition {{ $isRiwayat ? 'bg-teal-50/90 text-teal-800 font-semibold' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900 font-medium' }}">
-                        @if ($isRiwayat)
-                            <span class="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r bg-teal-700"></span>
-                        @endif
-                        <svg class="w-[18px] h-[18px] shrink-0 {{ $isRiwayat ? 'text-teal-700' : 'text-slate-400' }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-                            <line x1="18" y1="20" x2="18" y2="10"/>
-                            <line x1="12" y1="20" x2="12" y2="4"/>
-                            <line x1="6" y1="20" x2="6" y2="14"/>
-                        </svg>
-                        <span>Hasil &amp; Riwayat</span>
-                    </a>
+                    @if (auth()->user()?->isManager())
+                        @php $isRiwayat = request()->routeIs('riwayat-perhitungans.*'); @endphp
+                        <a href="{{ route('riwayat-perhitungans.index') }}"
+                           class="relative flex items-center gap-3 px-3 py-2 rounded-md text-[13.5px] transition {{ $isRiwayat ? 'bg-teal-50/90 text-teal-800 font-semibold' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900 font-medium' }}">
+                            @if ($isRiwayat)
+                                <span class="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r bg-teal-700"></span>
+                            @endif
+                            <svg class="w-[18px] h-[18px] shrink-0 {{ $isRiwayat ? 'text-teal-700' : 'text-slate-400' }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                                <line x1="18" y1="20" x2="18" y2="10"/>
+                                <line x1="12" y1="20" x2="12" y2="4"/>
+                                <line x1="6" y1="20" x2="6" y2="14"/>
+                            </svg>
+                            <span>Hasil &amp; Riwayat</span>
+                        </a>
+                    @endif
                 </div>
             </div>
 
@@ -167,6 +169,23 @@
                         </svg>
                         <span>Kriteria Penilaian</span>
                     </a>
+
+                    @if (auth()->user()?->isManager())
+                        @php $isUsers = request()->routeIs('users.*'); @endphp
+                        <a href="{{ route('users.index') }}"
+                           class="relative flex items-center gap-3 px-3 py-2 rounded-md text-[13.5px] transition {{ $isUsers ? 'bg-teal-50/90 text-teal-800 font-semibold' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900 font-medium' }}">
+                            @if ($isUsers)
+                                <span class="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r bg-teal-700"></span>
+                            @endif
+                            <svg class="w-[18px] h-[18px] shrink-0 {{ $isUsers ? 'text-teal-700' : 'text-slate-400' }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
+                                <circle cx="9" cy="7" r="4"/>
+                                <path d="M23 21v-2a4 4 0 0 0-3-3.87"/>
+                                <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+                            </svg>
+                            <span>Kelola Pengguna</span>
+                        </a>
+                    @endif
                 </div>
             </div>
         </nav>
@@ -184,7 +203,7 @@
                     </div>
                     <div class="min-w-0">
                         <div class="text-xs font-semibold text-slate-800 truncate group-hover:text-teal-700 transition">{{ $userName }}</div>
-                        <div class="text-[11px] text-slate-500 truncate">Pengaturan Akun</div>
+                        <div class="text-[11px] text-slate-500 truncate">{{ auth()->user()?->roleLabel() ?? 'Pengguna' }}</div>
                     </div>
                 </a>
                 <form action="{{ route('logout') }}" method="POST" class="shrink-0">
@@ -217,15 +236,6 @@
 
         <main class="flex-1 w-full px-4 sm:px-6 lg:px-8 py-6 sm:py-8 print-full">
             @if (session('success'))
-                <div id="flash-success" class="no-print mb-6 rounded-lg border border-teal-200 border-l-4 border-l-teal-600 bg-teal-50/50 px-4 py-3 text-sm text-slate-800 shadow-xs flex items-center justify-between gap-3">
-                    <div class="flex items-center gap-2.5">
-                        <svg class="w-4 h-4 text-teal-600 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
-                        <span class="font-medium">{{ session('success') }}</span>
-                    </div>
-                    <button type="button" onclick="document.getElementById('flash-success').remove()" class="text-slate-400 hover:text-slate-600 cursor-pointer p-1">
-                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
-                    </button>
-                </div>
 
                 <!-- Floating Toast Notice (tetap terlihat meski halaman sedang di-scroll ke bawah) -->
                 <div id="toast-success" class="no-print fixed bottom-5 right-5 z-50 max-w-sm rounded-lg border border-teal-700 bg-slate-900 text-white px-4 py-3 text-xs shadow-lg flex items-center gap-3 transition-opacity duration-300">

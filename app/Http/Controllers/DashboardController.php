@@ -12,16 +12,19 @@ class DashboardController extends Controller
 {
     public function index(): View
     {
+        $isManager = auth()->user()?->isManager() ?? false;
         $totalKriteria = Kriteria::master()->count();
         $totalAlternatif = Alternatif::master()->count();
         $totalSesi = SesiKeputusan::count();
-        $totalRiwayat = RiwayatPerhitungan::count();
+        $totalRiwayat = $isManager ? RiwayatPerhitungan::count() : 0;
 
-        $latestRiwayat = RiwayatPerhitungan::with([
-            'sesiKeputusan',
-            'user',
-            'hasilPerhitungans' => fn ($q) => $q->orderBy('ranking')->with('sesiAlternatif.alternatif'),
-        ])->latest('id')->first();
+        $latestRiwayat = $isManager
+            ? RiwayatPerhitungan::with([
+                'sesiKeputusan',
+                'user',
+                'hasilPerhitungans' => fn ($q) => $q->orderBy('ranking')->with('sesiAlternatif.alternatif'),
+            ])->latest('id')->first()
+            : null;
 
         $recentSesis = SesiKeputusan::with(['user', 'latestRiwayat'])
             ->withCount(['sesiKriterias', 'sesiAlternatifs', 'riwayatPerhitungans'])

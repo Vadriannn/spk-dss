@@ -253,4 +253,73 @@ class SpkTopsisTest extends TestCase
             ->assertOk()
             ->assertSee('Analisis Sensitivitas');
     }
+
+    public function test_staff_can_create_session_and_input_scores_but_cannot_calculate_or_view_final_results(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+
+        $staff = User::where('email', 'staff@faency.id')->firstOrFail();
+        $manager = User::where('email', 'manager@faency.id')->firstOrFail();
+        $riwayat = RiwayatPerhitungan::firstOrFail();
+
+        // Verify 1 Role -> Many Users & 1 User -> 1 Role relationship
+        $this->assertSame('staff', $staff->role->kode);
+        $this->assertSame('manager', $manager->role->kode);
+        $this->assertTrue($staff->role->users->contains('id', $staff->id));
+
+        $this->actingAs($staff);
+
+        // Staff sees operational dashboard without final ranking table
+        $this->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee('Ringkasan Operasional Penilaian')
+            ->assertDontSee('Peringkat Supplier Terbaik');
+
+        // Staff CAN create a new assessment session
+        $kriterias = Kriteria::master()->take(2)->pluck('id')->all();
+        $alternatifs = Alternatif::master()->take(2)->pluck('id')->all();
+
+        $this->post(route('sesi-keputusans.store'), [
+            'nama' => 'Sesi Input Staff Pembelian',
+            'kriteria_ids' => $kriterias,
+            'alternatif_ids' => $alternatifs,
+        ])->assertRedirect();
+
+        $newSesi = SesiKeputusan::where('nama', 'Sesi Input Staff Pembelian')->firstOrFail();
+
+        // Staff CAN save score inputs
+        $nilai = [];
+        $nilaiTeks = [];
+        foreach ($newSesi->sesiAlternatifs as $idx => $sa) {
+            foreach ($newSesi->sesiKriterias as $sk) {
+                if ($sk->jenis_input === 'kuantitatif') {
+                    $nilai[$sa->id][$sk->id] = ($idx + 1) * 45000;
+                } else {
+                    $nilaiTeks[$sa->id][$sk->id] = $idx === 0 ? 'Grade A' : 'Grade B';
+                }
+            }
+        }
+
+        $this->put(route('sesi-keputusans.penilaians.update', $newSesi), [
+            'after_save' => 'stay',
+            'nilai' => $nilai,
+            'nilai_teks' => $nilaiTeks,
+        ])->assertRedirect(route('sesi-keputusans.show', $newSesi));
+
+        // Staff CANNOT run calculation or view any final results / user management
+        $this->put(route('sesi-keputusans.penilaians.update', $newSesi), [
+            'after_save' => 'hitung',
+        ])->assertForbidden();
+
+        $this->post(route('sesi-keputusans.hitung', $newSesi))->assertForbidden();
+        $this->get(route('riwayat-perhitungans.index'))->assertForbidden();
+        $this->get(route('riwayat-perhitungans.show', $riwayat))->assertForbidden();
+        $this->get(route('riwayat-perhitungans.compare', ['sesi_id' => $riwayat->sesi_keputusans_id]))->assertForbidden();
+        $this->get(route('users.index'))->assertForbidden();
+
+        // Manager CAN access results and user management
+        $this->actingAs($manager);
+        $this->get(route('riwayat-perhitungans.show', $riwayat))->assertOk();
+        $this->get(route('users.index'))->assertOk();
+    }
 }

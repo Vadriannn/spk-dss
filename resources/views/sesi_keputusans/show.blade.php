@@ -4,6 +4,7 @@
 
 @section('content')
 @php
+$isManager = auth()->user()?->isManager() ?? false;
 $activeTab = (request('tab') === 'kriteria' || $sesiKeputusan->sesiKriterias->isEmpty()) ? 'kriteria' : 'matriks';
 $canCalculate = $sesiKeputusan->sesiAlternatifs->isNotEmpty() && $sesiKeputusan->sesiKriterias->isNotEmpty();
 
@@ -47,6 +48,7 @@ $kriteriaMeta[$sk->id] = [
             @endif
         </div>
 
+        @if ($isManager)
         <div class="flex flex-wrap items-center gap-2 shrink-0">
             @if ($sesiKeputusan->riwayatPerhitungans->count() >= 2)
             <a href="{{ route('riwayat-perhitungans.compare', ['sesi_id' => $sesiKeputusan->id]) }}"
@@ -82,6 +84,7 @@ $kriteriaMeta[$sk->id] = [
             </button>
             @endif
         </div>
+        @endif
     </div>
 
     <!-- Step Tabs (Logical Flow: 1. Kriteria -> 2. Skor & Supplier) -->
@@ -100,7 +103,7 @@ $kriteriaMeta[$sk->id] = [
             </button>
         </div>
 
-        @if ($latestRiwayat)
+        @if ($isManager && $latestRiwayat)
         <a href="{{ route('riwayat-perhitungans.show', $latestRiwayat) }}"
             class="text-xs font-semibold text-teal-700 hover:text-teal-800 py-2">
             Laporan Peringkat Terakhir &rarr;
@@ -135,7 +138,11 @@ $kriteriaMeta[$sk->id] = [
         <!-- Concise Guide Strip -->
         <div class="bg-white border border-slate-200 rounded-lg px-4 py-3 text-xs text-slate-600 flex flex-wrap items-center justify-between gap-2">
             <div>
+                @if ($isManager)
                 <strong class="text-slate-800">Petunjuk:</strong> Centang minimal <strong>2 supplier</strong> (kiri baris) dan <strong>kriteria</strong> (judul kolom) yang ingin dibandingkan. Kolom <em>Kualitatif</em> bebas diisi teks/kategori apa saja, lalu bobot (1&ndash;10) dan konversi angkanya akan diminta saat klik <strong>Isi Bobot &amp; Hitung Peringkat</strong>.
+                @else
+                <strong class="text-slate-800">Petunjuk Staff Pembelian:</strong> Lengkapi skor kuantitatif maupun kategori kualitatif untuk setiap kandidat supplier, lalu klik <strong>Simpan Skor Penilaian</strong>. Penentuan bobot dan perhitungan hasil akhir akan diproses oleh Manager.
+                @endif
             </div>
             <button type="button" onclick="switchWorkspaceTab('kriteria')"
                 class="text-teal-700 hover:text-teal-900 font-semibold whitespace-nowrap cursor-pointer">
@@ -191,7 +198,7 @@ $kriteriaMeta[$sk->id] = [
                                     <label class="inline-flex items-center justify-center gap-1.5 cursor-pointer select-none">
                                         <input type="checkbox" name="selected_kriterias[]" value="{{ $sk->id }}"
                                             data-sk-id="{{ $sk->id }}"
-                                            onchange="onToggleKriteria({{ $sk->id }}, this.checked)"
+                                            onchange="onToggleKriteria(this.dataset.skId, this.checked)"
                                             {{ $sk->digunakan ? 'checked' : '' }}
                                             class="chk-krit-col rounded border-slate-300 text-teal-700 focus:ring-teal-700 cursor-pointer">
                                         <span class="font-semibold text-slate-900 text-xs leading-snug">{{ $sk->kriteria->nama }}</span>
@@ -274,7 +281,8 @@ $kriteriaMeta[$sk->id] = [
                                 @endforeach
                                 <td class="px-3.5 py-2.5 text-right whitespace-nowrap">
                                     <button type="submit" form="remove-sa-{{ $sa->id }}"
-                                        onclick="return confirm('Keluarkan {{ addslashes($sa->alternatif->nama) }} dari sesi penilaian ini?')"
+                                        data-confirm="Keluarkan {{ $sa->alternatif->nama }} dari sesi penilaian ini?"
+                                        onclick="return confirm(this.dataset.confirm)"
                                         title="Keluarkan dari sesi"
                                         class="text-slate-400 hover:text-rose-600 p-1 rounded hover:bg-rose-50 transition cursor-pointer">
                                         <svg class="w-4 h-4 inline" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
@@ -297,7 +305,7 @@ $kriteriaMeta[$sk->id] = [
                     <div class="space-y-0.5">
                         <div id="selection-counter" class="text-xs font-semibold text-slate-800 tabular-nums"></div>
                         <div id="matriks-status-hint" class="text-[11px] text-slate-500">
-                            Bobot kriteria (skala 1&ndash;10) dan konversi kualitatif akan diatur pada langkah berikutnya.
+                            {{ $isManager ? 'Bobot kriteria (skala 1–10) dan konversi kualitatif akan diatur pada langkah berikutnya.' : 'Klik tombol simpan di kanan setelah seluruh data supplier selesai dimasukkan.' }}
                         </div>
                     </div>
                     <div class="flex flex-wrap items-center gap-2.5 shrink-0">
@@ -309,6 +317,7 @@ $kriteriaMeta[$sk->id] = [
                             <span>Draf tersimpan ({{ session('draft_saved_at') }})</span>
                         </span>
                         @endif
+                        @if ($isManager)
                         <button type="submit" onclick="document.getElementById('matriks-after-save').value='stay'"
                             class="px-3.5 py-2 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition cursor-pointer">
                             Simpan Draf Skor
@@ -317,6 +326,12 @@ $kriteriaMeta[$sk->id] = [
                             class="px-4 py-2 rounded-md bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold transition cursor-pointer">
                             Isi Bobot &amp; Hitung Peringkat &rarr;
                         </button>
+                        @else
+                        <button type="submit" onclick="document.getElementById('matriks-after-save').value='stay'"
+                            class="px-4 py-2 rounded-md bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold transition cursor-pointer">
+                            Simpan Skor Penilaian
+                        </button>
+                        @endif
                     </div>
                 </div>
 
@@ -480,7 +495,8 @@ $kriteriaMeta[$sk->id] = [
                                 <td class="px-5 py-3.5 text-right">
                                     @if ($sesiKeputusan->sesiKriterias->count() > 1)
                                     <button type="submit" form="remove-sk-{{ $sk->id }}"
-                                        onclick="return confirm('Hapus kriteria {{ addslashes($sk->kriteria->nama) }} dari sesi ini?')"
+                                        data-confirm="Hapus kriteria {{ $sk->kriteria->nama }} dari sesi ini?"
+                                        onclick="return confirm(this.dataset.confirm)"
                                         title="Hapus dari sesi"
                                         class="text-slate-400 hover:text-rose-600 p-1 rounded hover:bg-rose-50 transition cursor-pointer">
                                         <svg class="w-4 h-4 inline" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
@@ -831,8 +847,9 @@ $kriteriaMeta[$sk->id] = [
 </div>
 
 @push('scripts')
+<script id="kriteria-meta-data" type="application/json">@json($kriteriaMeta)</script>
 <script>
-    const KRITERIA_META = @json($kriteriaMeta);
+    const KRITERIA_META = JSON.parse(document.getElementById('kriteria-meta-data')?.textContent || '{}');
 
     function escapeHtml(str) {
         return String(str)

@@ -22,10 +22,17 @@ class SesiKeputusanController extends Controller
 {
     public function index(): View
     {
-        $sesis = SesiKeputusan::with(['user', 'latestRiwayat.hasilPerhitungans' => fn ($q) => $q->orderBy('ranking')->with('sesiAlternatif.alternatif')])
+        $isManager = Auth::user()?->isManager() ?? false;
+
+        $query = SesiKeputusan::with(['user'])
             ->withCount(['sesiKriterias', 'sesiAlternatifs', 'riwayatPerhitungans'])
-            ->latest('id')
-            ->get();
+            ->latest('id');
+
+        if ($isManager) {
+            $query->with(['latestRiwayat.hasilPerhitungans' => fn ($q) => $q->orderBy('ranking')->with('sesiAlternatif.alternatif')]);
+        }
+
+        $sesis = $query->get();
 
         $kriterias = Kriteria::master()->orderBy('id')->get();
         $alternatifs = Alternatif::master()->orderBy('id')->get();
@@ -170,7 +177,8 @@ class SesiKeputusanController extends Controller
         $suggestedCode = 'A' . $nextAltNum;
         $suggestedKriteriaCode = Kriteria::generateNextCode('C');
 
-        $latestRiwayat = $sesiKeputusan->riwayatPerhitungans->first();
+        $isManager = Auth::user()?->isManager() ?? false;
+        $latestRiwayat = $isManager ? $sesiKeputusan->riwayatPerhitungans->first() : null;
         if ($latestRiwayat) {
             $latestRiwayat->load([
                 'hasilPerhitungans' => fn ($q) => $q->orderBy('ranking')->with('sesiAlternatif.alternatif'),
@@ -517,6 +525,10 @@ class SesiKeputusanController extends Controller
     public function updatePenilaian(Request $request, SesiKeputusan $sesiKeputusan, TopsisService $topsisService): RedirectResponse
     {
         $isCalculating = $request->input('after_save') === 'hitung';
+
+        if ($isCalculating && ! ($request->user()?->isManager() ?? false)) {
+            abort(403, 'Akses terbatas: Hanya Manager yang dapat menjalankan perhitungan dan melihat hasil akhir keputusan.');
+        }
 
         $rules = [
             'nilai' => ['nullable', 'array'],

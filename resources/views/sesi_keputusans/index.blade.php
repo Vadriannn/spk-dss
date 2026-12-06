@@ -3,12 +3,15 @@
 @section('title', 'Penilaian Supplier — Faency.id')
 
 @section('content')
+@php $isManager = auth()->user()?->isManager() ?? false; @endphp
 <div class="space-y-6">
     <!-- Page Header -->
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
             <h1 class="text-xl font-bold text-slate-900 tracking-tight">Penilaian Supplier</h1>
-            <p class="text-sm text-slate-500 mt-0.5">Pilih sesi evaluasi untuk mengisi skor (kuantitatif/kualitatif), memilih kriteria aktif, dan menghitung rekomendasi.</p>
+            <p class="text-sm text-slate-500 mt-0.5">
+                {{ $isManager ? 'Pilih sesi evaluasi untuk mengisi skor (kuantitatif/kualitatif), memilih kriteria aktif, dan menghitung rekomendasi.' : 'Buat sesi evaluasi baru atau buka sesi yang ada untuk menginput nilai kriteria supplier.' }}
+            </p>
         </div>
         <button type="button" onclick="openModal('modal-create-sesi')"
                 class="px-4 py-2 rounded-md bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold transition cursor-pointer shrink-0">
@@ -25,15 +28,17 @@
                         <tr>
                             <th class="px-5 py-3.5 text-left">Nama Sesi Evaluasi</th>
                             <th class="px-4 py-3.5 text-left">Cakupan Data</th>
-                            <th class="px-4 py-3.5 text-left">Rekomendasi Terakhir</th>
+                            @if ($isManager)
+                                <th class="px-4 py-3.5 text-left">Rekomendasi Terakhir</th>
+                            @endif
                             <th class="px-4 py-3.5 text-center">Status</th>
                             <th class="px-5 py-3.5 text-right">Tindakan</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100">
-                        @foreach ($sesis as $sesi)
+                         @foreach ($sesis as $sesi)
                             @php
-                                $top = ($sesi->latestRiwayat && $sesi->latestRiwayat->hasilPerhitungans->isNotEmpty())
+                                $top = ($isManager && $sesi->latestRiwayat && $sesi->latestRiwayat->hasilPerhitungans->isNotEmpty())
                                     ? $sesi->latestRiwayat->hasilPerhitungans->first()
                                     : null;
                             @endphp
@@ -49,16 +54,18 @@
                                 </td>
                                 <td class="px-4 py-4 whitespace-nowrap text-xs text-slate-600 tabular-nums">
                                     <div><strong class="text-slate-800">{{ $sesi->sesi_alternatifs_count }}</strong> supplier</div>
-                                    <div class="text-slate-400 mt-0.5">{{ $sesi->sesi_kriterias_count }} kriteria &middot; {{ $sesi->riwayat_perhitungans_count }}x dihitung</div>
+                                    <div class="text-slate-400 mt-0.5">{{ $sesi->sesi_kriterias_count }} kriteria</div>
                                 </td>
-                                <td class="px-4 py-4 whitespace-nowrap text-xs">
-                                    @if ($top)
-                                        <div class="font-semibold text-slate-900">{{ $top->sesiAlternatif->alternatif->nama }}</div>
-                                        <div class="text-teal-700 font-medium tabular-nums mt-0.5">Peringkat #1 &middot; Skor {{ number_format($top->nilai_preferensi, 4) }}</div>
-                                    @else
-                                        <span class="text-slate-400">Belum dihitung</span>
-                                    @endif
-                                </td>
+                                @if ($isManager)
+                                    <td class="px-4 py-4 whitespace-nowrap text-xs">
+                                        @if ($top)
+                                            <div class="font-semibold text-slate-900">{{ $top->sesiAlternatif->alternatif->nama }}</div>
+                                            <div class="text-teal-700 font-medium tabular-nums mt-0.5">Peringkat #1 &middot; Skor {{ number_format($top->nilai_preferensi, 4) }}</div>
+                                        @else
+                                            <span class="text-slate-400">Belum dihitung</span>
+                                        @endif
+                                    </td>
+                                @endif
                                 <td class="px-4 py-4 whitespace-nowrap text-center">
                                     <span class="inline-flex px-2.5 py-0.5 rounded text-[11px] font-semibold {{ $sesi->status === 'selesai' ? 'bg-teal-50 text-teal-800 border border-teal-200' : 'bg-slate-100 text-slate-700' }}">
                                         {{ ucfirst($sesi->status) }}
@@ -68,9 +75,9 @@
                                     <div class="inline-flex items-center gap-2">
                                         <a href="{{ route('sesi-keputusans.show', $sesi) }}"
                                            class="px-3 py-1.5 rounded-md bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold transition">
-                                            Buka Penilaian
+                                            {{ $isManager ? 'Buka Penilaian' : 'Input Nilai' }}
                                         </a>
-                                        @if ($sesi->latestRiwayat)
+                                        @if ($isManager && $sesi->latestRiwayat)
                                             <a href="{{ route('riwayat-perhitungans.show', $sesi->latestRiwayat) }}"
                                                class="px-3 py-1.5 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium transition">
                                                 Hasil
