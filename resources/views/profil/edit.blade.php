@@ -1,64 +1,75 @@
 @extends('layouts.app')
 
-@section('title', 'Profil - SPK TOPSIS Faency.id')
+@section('title', 'Pengaturan Akun — Faency.id')
 
 @section('content')
-<div class="max-w-lg">
-    <div class="mb-6">
-        <h1 class="text-xl font-bold text-slate-900">Profil & Keamanan</h1>
-        <p class="text-xs text-slate-500 mt-0.5">Kelola informasi akun dan kata sandi Anda.</p>
+<div class="max-w-2xl space-y-6">
+    <div>
+        <h1 class="text-xl font-bold text-slate-900 tracking-tight">Pengaturan Akun</h1>
+        <p class="text-sm text-slate-500 mt-0.5">Informasi profil pengguna dan pembaruan kata sandi.</p>
     </div>
 
-    {{-- Info Akun --}}
-    <div class="bg-white border border-slate-200 rounded-xl p-5 mb-5 shadow-sm">
-        <h2 class="text-sm font-semibold text-slate-700 mb-3">Informasi Akun</h2>
-        <div class="space-y-2 text-sm">
-            <div class="flex gap-3">
-                <span class="w-24 text-xs text-slate-500 pt-0.5">Nama</span>
-                <span class="font-medium text-slate-900">{{ auth()->user()->nama }}</span>
-            </div>
-            <div class="flex gap-3">
-                <span class="w-24 text-xs text-slate-500 pt-0.5">Email</span>
-                <span class="font-medium text-slate-900">{{ auth()->user()->email }}</span>
-            </div>
+    <!-- Profil -->
+    <div class="bg-white border border-slate-200 rounded-lg overflow-hidden">
+        <div class="px-5 py-4 border-b border-slate-200/80">
+            <h2 class="text-sm font-semibold text-slate-900">Profil Pengguna</h2>
         </div>
+        <dl class="divide-y divide-slate-100 text-sm">
+            <div class="px-5 py-3.5 grid grid-cols-1 sm:grid-cols-3 gap-1">
+                <dt class="text-xs font-medium text-slate-500 sm:pt-0.5">Nama Lengkap</dt>
+                <dd class="sm:col-span-2 font-medium text-slate-900">{{ auth()->user()->nama }}</dd>
+            </div>
+            <div class="px-5 py-3.5 grid grid-cols-1 sm:grid-cols-3 gap-1">
+                <dt class="text-xs font-medium text-slate-500 sm:pt-0.5">Alamat Email</dt>
+                <dd class="sm:col-span-2 text-slate-700">{{ auth()->user()->email }}</dd>
+            </div>
+        </dl>
     </div>
 
-    {{-- Ganti Password --}}
-    <div class="bg-white border border-slate-200 rounded-xl p-5 shadow-sm">
-        <h2 class="text-sm font-semibold text-slate-700 mb-4">Ganti Kata Sandi</h2>
-        <form action="{{ route('profil.password') }}" method="POST" class="space-y-4 text-sm">
+    <!-- Ganti Password -->
+    <div class="bg-white border border-slate-200 rounded-lg overflow-hidden">
+        <div class="px-5 py-4 border-b border-slate-200/80">
+            <h2 class="text-sm font-semibold text-slate-900">Ubah Kata Sandi</h2>
+            <p class="text-xs text-slate-500 mt-0.5">Gunakan minimal 8 karakter untuk menjaga keamanan akun.</p>
+        </div>
+
+        <form action="{{ route('profil.password') }}" method="POST" class="p-5 space-y-4">
             @csrf
             @method('PUT')
 
-            <div>
-                <label class="block text-xs font-medium text-slate-700 mb-1">Kata Sandi Lama</label>
-                <input type="password" name="password_lama" required autocomplete="current-password"
-                       class="w-full rounded-lg border @error('password_lama') border-rose-400 @else border-slate-300 @enderror px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none">
-                @error('password_lama')
-                    <p class="mt-1 text-xs text-rose-600">{{ $message }}</p>
-                @enderror
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:items-center">
+                <label for="password_lama" class="text-xs font-semibold text-slate-700">Kata Sandi Saat Ini</label>
+                <div class="sm:col-span-2">
+                    <input id="password_lama" type="password" name="password_lama" required autocomplete="current-password"
+                           class="w-full max-w-sm rounded-md border @error('password_lama') border-rose-400 @else border-slate-300 @enderror px-3 py-2 text-sm focus:border-teal-700 focus:outline-none focus:ring-3 focus:ring-teal-700/15">
+                    @error('password_lama')
+                        <p class="mt-1 text-xs text-rose-600">{{ $message }}</p>
+                    @enderror
+                </div>
             </div>
 
-            <div>
-                <label class="block text-xs font-medium text-slate-700 mb-1">Kata Sandi Baru</label>
-                <input type="password" name="password" required autocomplete="new-password"
-                       class="w-full rounded-lg border @error('password') border-rose-400 @else border-slate-300 @enderror px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none">
-                @error('password')
-                    <p class="mt-1 text-xs text-rose-600">{{ $message }}</p>
-                @enderror
-                <p class="mt-1 text-xs text-slate-400">Minimal 8 karakter.</p>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:items-center">
+                <label for="new_password" class="text-xs font-semibold text-slate-700">Kata Sandi Baru</label>
+                <div class="sm:col-span-2">
+                    <input id="new_password" type="password" name="password" required autocomplete="new-password"
+                           class="w-full max-w-sm rounded-md border @error('password') border-rose-400 @else border-slate-300 @enderror px-3 py-2 text-sm focus:border-teal-700 focus:outline-none focus:ring-3 focus:ring-teal-700/15">
+                    @error('password')
+                        <p class="mt-1 text-xs text-rose-600">{{ $message }}</p>
+                    @enderror
+                </div>
             </div>
 
-            <div>
-                <label class="block text-xs font-medium text-slate-700 mb-1">Konfirmasi Kata Sandi Baru</label>
-                <input type="password" name="password_confirmation" required autocomplete="new-password"
-                       class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:items-center">
+                <label for="password_confirmation" class="text-xs font-semibold text-slate-700">Ulangi Kata Sandi Baru</label>
+                <div class="sm:col-span-2">
+                    <input id="password_confirmation" type="password" name="password_confirmation" required autocomplete="new-password"
+                           class="w-full max-w-sm rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-teal-700 focus:outline-none focus:ring-3 focus:ring-teal-700/15">
+                </div>
             </div>
 
-            <div class="pt-1">
+            <div class="pt-2 flex justify-end border-t border-slate-100">
                 <button type="submit"
-                        class="px-5 py-2 rounded-lg bg-slate-900 hover:bg-slate-700 text-white text-sm font-semibold transition cursor-pointer">
+                        class="px-4 py-2 rounded-md bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold transition cursor-pointer">
                     Simpan Kata Sandi
                 </button>
             </div>
@@ -66,4 +77,3 @@
     </div>
 </div>
 @endsection
-

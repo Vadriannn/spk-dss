@@ -103,13 +103,14 @@ class SpkTopsisTest extends TestCase
         $riwayat = RiwayatPerhitungan::firstOrFail();
 
         $this->get(route('dashboard'))->assertOk();
-        $this->get(route('proposal'))->assertOk();
+        $this->get('/proposal')->assertNotFound();
         $this->get(route('kriterias.index'))->assertOk();
         $this->get(route('alternatifs.index'))->assertOk();
         $this->get(route('sesi-keputusans.index'))->assertOk();
         $this->get(route('sesi-keputusans.show', $sesi))->assertOk();
         $this->get(route('riwayat-perhitungans.index'))->assertOk();
         $this->get(route('riwayat-perhitungans.show', $riwayat))->assertOk();
+        $this->get(route('profil.edit'))->assertOk();
 
         // Create & delete a criterion
         $this->post(route('kriterias.store'), [
@@ -132,6 +133,28 @@ class SpkTopsisTest extends TestCase
 
         $a99 = Alternatif::where('kode', 'A99')->firstOrFail();
         $this->delete(route('alternatifs.destroy', $a99))->assertRedirect(route('alternatifs.index'));
+
+        // Test combined Save & Calculate (after_save = hitung)
+        $sesi->load(['sesiAlternatifs', 'sesiKriterias']);
+        $matrixPayload = [];
+        foreach ($sesi->sesiAlternatifs as $sa) {
+            foreach ($sesi->sesiKriterias as $sk) {
+                $matrixPayload[$sa->id][$sk->id] = 2;
+            }
+        }
+
+        $saveAndCalc = $this->put(route('sesi-keputusans.penilaians.update', $sesi), [
+            'nilai' => $matrixPayload,
+            'after_save' => 'hitung',
+        ]);
+
+        $newestRiwayat = RiwayatPerhitungan::latest('id')->firstOrFail();
+        $saveAndCalc->assertRedirect(route('riwayat-perhitungans.show', $newestRiwayat));
+    }
+
+    public function test_guest_sees_login_page(): void
+    {
+        $this->get(route('login'))->assertOk();
     }
 }
 

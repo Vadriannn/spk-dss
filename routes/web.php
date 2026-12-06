@@ -21,7 +21,6 @@ Route::post('/logout', [AuthController::class, 'logout'])->name('logout')->middl
 Route::middleware('auth')->group(function () {
 
     Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
-    Route::get('/proposal', [DashboardController::class, 'proposal'])->name('proposal');
 
     // Profil & Ganti Password
     Route::get('/profil', [ProfileController::class, 'edit'])->name('profil.edit');

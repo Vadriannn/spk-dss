@@ -38,16 +38,5 @@ class DashboardController extends Controller
             'recentSesis'
         ));
     }
-
-    public function proposal(): View
-    {
-        $kriterias = Kriteria::orderBy('id')->get();
-        $alternatifs = Alternatif::orderBy('id')->get();
-        $latestRiwayat = RiwayatPerhitungan::with([
-            'hasilPerhitungans' => fn ($q) => $q->orderBy('ranking')->with('sesiAlternatif.alternatif'),
-        ])->latest('id')->first();
-
-        return view('proposal', compact('kriterias', 'alternatifs', 'latestRiwayat'));
-    }
 }
 

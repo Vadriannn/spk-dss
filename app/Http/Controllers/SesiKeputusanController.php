@@ -171,7 +171,7 @@ class SesiKeputusanController extends Controller
                 ]);
         }
 
-        return redirect()->route('sesi-keputusans.show', $sesiKeputusan)
+        return redirect()->route('sesi-keputusans.show', ['sesiKeputusan' => $sesiKeputusan, 'tab' => 'bobot'])
             ->with('success', 'Bobot dan tipe kriteria pada sesi ini berhasil diperbarui.');
     }
 
@@ -208,7 +208,7 @@ class SesiKeputusanController extends Controller
             }
         }
 
-        return redirect()->route('sesi-keputusans.show', $sesiKeputusan)
+        return redirect()->route('sesi-keputusans.show', ['sesiKeputusan' => $sesiKeputusan, 'tab' => 'bobot'])
             ->with('success', 'Kriteria ' . $kriteria->kode . ' berhasil ditambahkan ke sesi.');
     }
 
@@ -218,7 +218,7 @@ class SesiKeputusanController extends Controller
             $sesiKriteria->delete();
         }
 
-        return redirect()->route('sesi-keputusans.show', $sesiKeputusan)
+        return redirect()->route('sesi-keputusans.show', ['sesiKeputusan' => $sesiKeputusan, 'tab' => 'bobot'])
             ->with('success', 'Kriteria berhasil dihapus dari sesi ini.');
     }
 
@@ -297,7 +297,7 @@ class SesiKeputusanController extends Controller
             ->with('success', 'Alternatif berhasil dihapus dari sesi ini.');
     }
 
-    public function updatePenilaian(Request $request, SesiKeputusan $sesiKeputusan): RedirectResponse
+    public function updatePenilaian(Request $request, SesiKeputusan $sesiKeputusan, TopsisService $topsisService): RedirectResponse
     {
         $data = $request->validate([
             'nilai' => ['required', 'array'],
@@ -330,8 +330,16 @@ class SesiKeputusanController extends Controller
             }
         });
 
+        if ($request->input('after_save') === 'hitung') {
+            $userId = Auth::id() ?? $sesiKeputusan->users_id;
+            $riwayat = $topsisService->calculate($sesiKeputusan, $userId);
+
+            return redirect()->route('riwayat-perhitungans.show', $riwayat)
+                ->with('success', 'Nilai penilaian berhasil disimpan dan peringkat supplier selesai dihitung.');
+        }
+
         return redirect()->route('sesi-keputusans.show', $sesiKeputusan)
-            ->with('success', 'Matriks nilai penilaian berhasil disimpan.');
+            ->with('success', 'Perubahan nilai matriks penilaian berhasil disimpan.');
     }
 
     public function hitung(SesiKeputusan $sesiKeputusan, TopsisService $topsisService): RedirectResponse
